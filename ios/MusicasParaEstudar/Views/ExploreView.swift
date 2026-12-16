@@ -101,17 +101,30 @@ struct ExploreView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
                     if artworkShowcase == .composers {
-                        ForEach(ArtworkCatalog.composers) { composer in
+                        ForEach(availableComposers) { composer in
                             composerCard(composer)
                         }
                     } else {
-                        ForEach(ArtworkCatalog.instruments) { instrument in
+                        ForEach(availableInstruments) { instrument in
                             instrumentCard(instrument)
                         }
                     }
                 }
                 .padding(.horizontal)
             }
+        }
+    }
+
+    /// Só entram compositores e instrumentos com pelo menos uma faixa aprovada; nada de cards "em breve".
+    private var availableComposers: [ComposerArtwork] {
+        ArtworkCatalog.composers.filter { composer in
+            model.approvedTracks.contains { $0.composer.localizedCaseInsensitiveContains(composer.searchTerm) }
+        }
+    }
+
+    private var availableInstruments: [InstrumentArtwork] {
+        ArtworkCatalog.instruments.filter { instrument in
+            model.approvedTracks.contains(where: instrument.matches)
         }
     }
 
@@ -133,7 +146,7 @@ struct ExploreView: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
-                Text(trackCount == 0 ? "Em breve" : (trackCount == 1 ? "1 obra" : "\(trackCount) obras"))
+                Text(trackCount == 1 ? "1 obra" : "\(trackCount) obras")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
@@ -146,8 +159,7 @@ struct ExploreView: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(trackCount == 0)
-        .accessibilityLabel(trackCount == 0 ? "\(composer.name), sem faixas no catálogo" : "Filtrar por \(composer.name)")
+        .accessibilityLabel("Filtrar por \(composer.name)")
         .accessibilityValue(isSelected ? "Selecionado" : "\(trackCount) obras")
         .accessibilityIdentifier("composer.\(composer.id)")
     }
@@ -168,7 +180,7 @@ struct ExploreView: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
-                Text(trackCount == 0 ? "Em breve" : (trackCount == 1 ? "1 obra" : "\(trackCount) obras"))
+                Text(trackCount == 1 ? "1 obra" : "\(trackCount) obras")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
@@ -181,8 +193,7 @@ struct ExploreView: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(trackCount == 0)
-        .accessibilityLabel(trackCount == 0 ? "\(instrument.name), sem faixas no catálogo" : "Filtrar por \(instrument.name)")
+        .accessibilityLabel("Filtrar por \(instrument.name)")
         .accessibilityValue(isSelected ? "Selecionado" : "\(trackCount) obras")
         .accessibilityIdentifier("instrument.\(instrument.id)")
     }
