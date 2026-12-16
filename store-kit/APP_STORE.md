@@ -60,6 +60,8 @@ musica,classico,foco,estudo,concentracao,piano,leitura,relaxar,bach,mozart
 - Contribuição avulsa e opcional de R$ 10, processada pela App Store.
 - Layout de iPad com barra lateral.
 - Duração real de cada faixa.
+- Correções na reprodução: a faixa recomeça ao terminar, a tela de bloqueio acompanha o progresso e os controles de próxima e anterior, e a música pausa ao receber uma ligação ou ao desconectar os fones.
+- Ajustes visuais em Foco, na lista de faixas e nos cards de compositores.
 
 ## URLs
 

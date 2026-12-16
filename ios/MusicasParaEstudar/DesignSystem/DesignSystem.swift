@@ -111,7 +111,14 @@ struct TrackArtwork: View {
         Group {
             if let portrait = ArtworkCatalog.portrait(for: track.composer) {
                 ZStack {
-                    LinearGradient(colors: track.category.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    // Mesmo gradiente vertical gravado no retrato (ver Scripts/prepare_artwork.py),
+                    // para que as laterais de cards retangulares não mostrem uma faixa de cor diferente.
+                    LinearGradient(
+                        colors: [Color(red: 28 / 255, green: 26 / 255, blue: 46 / 255),
+                                 Color(red: 87 / 255, green: 71 / 255, blue: 184 / 255)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                     Image(portrait)
                         .resizable()
                         .scaledToFit()
@@ -138,12 +145,14 @@ struct TrackRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(track.work).font(.headline).foregroundStyle(.primary).lineLimit(2)
                 Text(track.composer).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 6) {
                 Text(track.category.title).font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent).lineLimit(1)
-                Text(track.durationText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(track.durationText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize()
             Button(action: onPlay) {
                 Image(systemName: "play.fill")
                     .font(.headline)

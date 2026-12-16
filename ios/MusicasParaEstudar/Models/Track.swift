@@ -32,11 +32,16 @@ struct Track: Identifiable, Decodable, Hashable {
 
     var category: MusicCategory { MusicCategory.forKey(categoryKey) }
 
-    var durationText: String { Self.format(durationSeconds ?? 0) }
+    var durationText: String {
+        guard let durationSeconds, durationSeconds > 0 else { return "--:--" }
+        return Self.format(durationSeconds)
+    }
 
+    /// Formata segundos como m:ss. Tempo zero é "0:00" (início da faixa);
+    /// "--:--" fica reservado para valores inválidos ou desconhecidos.
     static func format(_ seconds: Double) -> String {
-        guard seconds > 0, seconds.isFinite else { return "--:--" }
-        let total = Int(seconds.rounded())
+        guard seconds.isFinite, seconds >= 0 else { return "--:--" }
+        let total = Int(seconds.rounded(.down))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 }

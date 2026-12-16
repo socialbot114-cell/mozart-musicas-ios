@@ -17,13 +17,10 @@ struct FocusView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                VStack(spacing: 12) {
-                    Text("Foco")
-                        .font(.largeTitle.bold())
-                    Text("Prepare seu espaço e comece com calma")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Prepare seu espaço e comece com calma")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
 
                 ZStack {
                     RoundedRectangle(cornerRadius: 28, style: .continuous)

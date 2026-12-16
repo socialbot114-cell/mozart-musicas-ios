@@ -22,6 +22,15 @@ final class AppModel: ObservableObject {
             catalog = try! PreviewCatalogRepository().load()
             catalogLoadFailed = true
         }
+
+        playback.onNextTrackRequested = { [weak self] in
+            guard let self, let track = self.playback.currentTrack else { return }
+            self.playNextTrack(after: track)
+        }
+        playback.onPreviousTrackRequested = { [weak self] in
+            guard let self, let track = self.playback.currentTrack else { return }
+            self.playPreviousTrack(from: track)
+        }
     }
 
     var approvedTracks: [Track] { catalog.tracks.filter { $0.rightsStatus == "approved" } }

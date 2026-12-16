@@ -19,4 +19,4 @@ O app oferece uma contribuição avulsa não consumível pelo StoreKit 2. O Prod
 
 `StoreKit/Donation.storekit` espelha o Product ID e o tipo Não consumível. `python3 ios/Scripts/validate_catalog.py` compara esse contrato com o identificador usado pelo app antes do archive. A configuração local não comprova que o produto está disponível no App Store Connect; valide a compra real com um Apple ID sandbox em aparelho físico.
 
-Para a versão 1.1 reenviada após o build 16, mantenha `MARKETING_VERSION` em `1.1` e incremente o build para `17`. No fluxo GitHub Actions, `CURRENT_PROJECT_VERSION` do archive usa o número da execução do workflow.
+Para a versão 1.1, mantenha `MARKETING_VERSION` em `1.1`. O build 17 já foi enviado ao TestFlight; a próxima versão usa o build `18` (`CURRENT_PROJECT_VERSION` em `project.yml`). No fluxo GitHub Actions, o `CURRENT_PROJECT_VERSION` do archive recebe o número da execução do workflow `ios-release.yml`, que sempre cresce, então o build enviado nunca repete um número anterior.
