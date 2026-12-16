@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "/home/richard/Documentos/play store/Musicas para Estudar/musicas" || exit 1
+cd "$(dirname "$0")" || exit 1
 LOG="log_coleta.txt"
 echo "== iniciado $(date) ==" >> "$LOG"
 for cat in barroco piano_estudar piano_dormir classica_leitura brasil foco_profundo; do
