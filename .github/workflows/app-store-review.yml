@@ -1,0 +1,49 @@
+name: Músicas para Estudar iOS App Store Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: inspect (somente leitura) ou submit (envia para revisão)
+        required: true
+        type: choice
+        options: [inspect, submit]
+        default: inspect
+      app_version:
+        description: Versão (MARKETING_VERSION)
+        required: true
+        default: "1.1"
+      build_number:
+        description: Número do build no TestFlight (run_number do ios-release.yml)
+        required: true
+      confirm_submission:
+        description: 'Somente para submit: exatamente "SUBMIT <versão> (<build>)"'
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install "pyjwt[crypto]"
+      - name: Run App Store Connect operation
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          OPERATION: ${{ inputs.operation }}
+          APP_VERSION: ${{ inputs.app_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          CONFIRMATION: ${{ inputs.confirm_submission }}
+        run: |
+          python3 ios/Scripts/app_store_connect_review.py "$OPERATION" \
+            --version "$APP_VERSION" --build "$BUILD_NUMBER" --confirm "$CONFIRMATION"
