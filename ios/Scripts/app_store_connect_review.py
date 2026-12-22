@@ -126,6 +126,10 @@ def submit(version: str, build: str) -> None:
         raise SystemExit("Another App Store review submission is active: " + ", ".join(f"{s['id']}={s['attributes']['state']}" for s in active))
 
     build_data = wait_valid(build, version)
+    if build_data["attributes"].get("usesNonExemptEncryption") is None:
+        # O app é offline e só usa criptografia do sistema (StoreKit): declaração "sem criptografia não isenta".
+        call("PATCH", f"/v1/builds/{build_data['id']}", body={"data": {"type": "builds", "id": build_data["id"], "attributes": {"usesNonExemptEncryption": False}}})
+        print(f"Build {build}: conformidade de exportação declarada (usesNonExemptEncryption=false).")
     version_data = find_version(version)
     version_id = version_data["id"]
 
