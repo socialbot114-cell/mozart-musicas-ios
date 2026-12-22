@@ -144,15 +144,6 @@ def submit(version: str, build: str) -> None:
             if item["attributes"].get("state") == "REJECTED" and not item["attributes"].get("resolved"):
                 call("PATCH", f"/v1/reviewSubmissionItems/{item['id']}", body={"data": {"type": "reviewSubmissionItems", "id": item["id"], "attributes": {"resolved": True}}})
                 print(f"Item {item['id']} marcado como resolvido.")
-        existing_versions = set()
-        for i in submission_items(submission_id):
-            try:
-                linked = call("GET", f"/v1/reviewSubmissionItems/{i['id']}/appStoreVersion").get("data") or {}
-            except SystemExit:
-                continue  # item que não é a versão (por exemplo, o IAP)
-            existing_versions.add(linked.get("id"))
-        if version_id not in existing_versions:
-            add_item(submission_id, version_id)
     else:
         created = call("POST", "/v1/reviewSubmissions", body={"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"}, "relationships": {"app": {"data": {"type": "apps", "id": APP_ID}}}}})
         submission_id = created["data"]["id"]
