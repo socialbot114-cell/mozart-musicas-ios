@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -10,8 +11,17 @@ final class AppModel: ObservableObject {
     @Published var shuffleEnabled = false
     @Published private(set) var favoriteTrackIDs: Set<String>
     @Published private(set) var queuedTrackIDs: [String] = []
+    /// Lista em que o usuário está navegando (categoria ou filtro). Nil quer dizer "todas as aprovadas".
+    @Published private(set) var playbackContext: [Track]? = nil
     let playback = PlaybackService()
     private let repository: CatalogRepositoryProtocol
+    /// IDs já tocados no embaralhamento atual (até 50).
+    private var shuffleHistory: [String] = []
+    /// Faixas tocadas antes da atual, para o "anterior" voltar ao que realmente tocou (até 50).
+    private var playbackHistory: [Track] = []
+    /// Posição (em segundos) do último salvamento, para salvar a cada ~5 s.
+    private var lastSavedSeconds: Double = 0
+    private var cancellables = Set<AnyCancellable>()
 
     init(repository: CatalogRepositoryProtocol) {
         self.repository = repository
@@ -19,7 +29,12 @@ final class AppModel: ObservableObject {
         do {
             catalog = try repository.load()
         } catch {
-            catalog = try! PreviewCatalogRepository().load()
+            catalog = Catalog(
+                schemaVersion: 1,
+                product: Product(appStoreId: "6813681353", bundleId: "br.com.musicaspara.estudar"),
+                tracks: [],
+                candidates: []
+            )
             catalogLoadFailed = true
         }
 
@@ -31,6 +46,66 @@ final class AppModel: ObservableObject {
             guard let self, let track = self.playback.currentTrack else { return }
             self.playPreviousTrack(from: track)
         }
+        playback.onTrackFinished = { [weak self] in
+            guard let self, let track = self.playback.currentTrack else { return }
+            self.playNextTrack(after: track)
+        }
+
+        // Restaura antes de observar, para que a restauração não sobrescreva a posição salva.
+        restorePlaybackState()
+        observePlaybackState()
+    }
+
+    private func restorePlaybackState() {
+        let defaults = UserDefaults.standard
+        shuffleEnabled = defaults.bool(forKey: Self.shuffleStorageKey)
+        playback.setRepeating(defaults.bool(forKey: Self.repeatStorageKey))
+        // A última faixa aparece no mini player já pausada: não toca nem abre o player.
+        guard let savedID = defaults.string(forKey: Self.lastTrackStorageKey),
+              let track = approvedTracks.first(where: { $0.id == savedID }) else { return }
+        selectedTrack = track
+        playback.prepare(track, startingAt: defaults.double(forKey: Self.lastPositionStorageKey))
+    }
+
+    private func observePlaybackState() {
+        $shuffleEnabled
+            .sink { value in
+                UserDefaults.standard.set(value, forKey: AppModel.shuffleStorageKey)
+            }
+            .store(in: &cancellables)
+
+        playback.$isRepeating
+            .sink { value in
+                UserDefaults.standard.set(value, forKey: AppModel.repeatStorageKey)
+            }
+            .store(in: &cancellables)
+
+        playback.$isPlaying
+            .sink { [weak self] isPlaying in
+                if !isPlaying { self?.savePlaybackState() }
+            }
+            .store(in: &cancellables)
+
+        playback.$currentTime
+            .sink { [weak self] time in
+                guard let self, abs(time - self.lastSavedSeconds) >= 5 else { return }
+                self.savePlaybackState(position: time)
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in self?.savePlaybackState() }
+            .store(in: &cancellables)
+    }
+
+    /// Salva a faixa atual e a posição. Chamada pelo observador de tempo, ao pausar, ao ir para o fundo e ao trocar de faixa.
+    private func savePlaybackState(position: Double? = nil) {
+        guard let track = playback.currentTrack else { return }
+        let seconds = position ?? playback.currentTime
+        let safeSeconds = seconds.isFinite ? max(0, seconds) : 0
+        UserDefaults.standard.set(track.id, forKey: Self.lastTrackStorageKey)
+        UserDefaults.standard.set(safeSeconds, forKey: Self.lastPositionStorageKey)
+        lastSavedSeconds = safeSeconds
     }
 
     var approvedTracks: [Track] { catalog.tracks.filter { $0.rightsStatus == "approved" } }
@@ -42,6 +117,11 @@ final class AppModel: ObservableObject {
     }
 
     private static let favoritesStorageKey = "br.com.musicaspara.estudar.favoriteTrackIDs"
+    private static let lastTrackStorageKey = "br.com.musicaspara.estudar.lastTrackID"
+    private static let lastPositionStorageKey = "br.com.musicaspara.estudar.lastPositionSeconds"
+    private static let shuffleStorageKey = "br.com.musicaspara.estudar.shuffleEnabled"
+    private static let repeatStorageKey = "br.com.musicaspara.estudar.isRepeating"
+    private static let historyLimit = 50
 
     var categories: [MusicCategory] {
         MusicCategory.all.filter { cat in approvedTracks.contains { $0.categoryKey == cat.key } }
@@ -51,13 +131,25 @@ final class AppModel: ObservableObject {
         approvedTracks.filter { $0.categoryKey == category.key }
     }
 
+    /// Seleciona e toca a faixa sem contexto: próxima e anterior passam a usar todas as aprovadas.
     func select(_ track: Track) {
-        selectedTrack = track
-        playback.play(track)
+        playbackContext = nil
+        startPlayback(track)
+    }
+
+    /// Seleciona e toca a faixa dentro de uma lista (categoria ou filtro), que guia próxima e anterior.
+    func select(_ track: Track, in context: [Track]) {
+        playbackContext = context
+        startPlayback(track)
     }
 
     func openPlayer(for track: Track) {
         select(track)
+        showPlayer = true
+    }
+
+    func openPlayer(for track: Track, in context: [Track]) {
+        select(track, in: context)
         showPlayer = true
     }
 
@@ -86,32 +178,76 @@ final class AppModel: ObservableObject {
     func clearQueue() { queuedTrackIDs.removeAll() }
 
     func playPreviousTrack(from track: Track) {
+        // Volta à faixa realmente tocada antes; sem histórico, vai ao vizinho da lista.
+        if let previous = playbackHistory.popLast() {
+            startPlayback(previous, pushingPrevious: false)
+            return
+        }
         playAdjacentTrack(to: track, offset: -1)
     }
 
     func playNextTrack(after track: Track) {
         if let queuedTrack = queuedTracks.first {
             removeFromQueue(queuedTrack)
-            select(queuedTrack)
+            startPlayback(queuedTrack)
             return
         }
 
-        if shuffleEnabled {
-            let alternatives = approvedTracks.filter { $0.id != track.id }
-            if let randomTrack = alternatives.randomElement() {
-                select(randomTrack)
-                return
-            }
+        if shuffleEnabled, let randomTrack = randomUnplayedTrack(after: track) {
+            startPlayback(randomTrack)
+            return
         }
         playAdjacentTrack(to: track, offset: 1)
     }
 
+    /// Toca a faixa e guarda a anterior no histórico (exceto quando volta pelo próprio histórico).
+    private func startPlayback(_ track: Track, pushingPrevious: Bool = true) {
+        if pushingPrevious, let previous = playback.currentTrack, previous.id != track.id {
+            playbackHistory.append(previous)
+            if playbackHistory.count > Self.historyLimit {
+                playbackHistory.removeFirst(playbackHistory.count - Self.historyLimit)
+            }
+        }
+        selectedTrack = track
+        playback.play(track)
+        rememberShuffled(track)
+        savePlaybackState()
+    }
+
+    private func rememberShuffled(_ track: Track) {
+        shuffleHistory.removeAll { $0 == track.id }
+        shuffleHistory.append(track.id)
+        if shuffleHistory.count > Self.historyLimit {
+            shuffleHistory.removeFirst(shuffleHistory.count - Self.historyLimit)
+        }
+    }
+
+    /// Lista em que próxima e anterior navegam: o contexto atual, se contiver a faixa; senão, as aprovadas.
+    private func navigationTracks(containing track: Track) -> [Track] {
+        if let context = playbackContext, context.contains(where: { $0.id == track.id }) {
+            return context.filter { $0.rightsStatus == "approved" }
+        }
+        return approvedTracks
+    }
+
+    /// Sorteia uma faixa ainda não tocada no ciclo atual. Quando todas já tocaram, zera o histórico.
+    private func randomUnplayedTrack(after track: Track) -> Track? {
+        let pool = navigationTracks(containing: track).filter { $0.id != track.id }
+        guard !pool.isEmpty else { return nil }
+        var candidates = pool.filter { !shuffleHistory.contains($0.id) }
+        if candidates.isEmpty {
+            shuffleHistory.removeAll()
+            candidates = pool
+        }
+        return candidates.randomElement()
+    }
+
     private func playAdjacentTrack(to track: Track, offset: Int) {
-        let tracks = approvedTracks
+        let tracks = navigationTracks(containing: track)
         guard !tracks.isEmpty else { return }
         let currentIndex = tracks.firstIndex { $0.id == track.id } ?? 0
         let targetIndex = (currentIndex + offset + tracks.count) % tracks.count
-        select(tracks[targetIndex])
+        startPlayback(tracks[targetIndex])
     }
 }
 

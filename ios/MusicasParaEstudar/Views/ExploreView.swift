@@ -49,13 +49,13 @@ struct ExploreView: View {
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
                         ForEach(filtered) { track in
-                            Button {
-                                model.openPlayer(for: track)
-                            } label: {
-                                TrackCard(track: track)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("track.\(track.id)")
+                            NowPlayingTrackCard(
+                                track: track,
+                                isCurrent: model.selectedTrack?.id == track.id,
+                                model: model,
+                                playback: model.playback,
+                                context: filtered
+                            )
                         }
                     }
                     .padding(.horizontal)
@@ -144,17 +144,20 @@ struct ExploreView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                 Text(trackCount == 1 ? "1 obra" : "\(trackCount) obras")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .padding(.bottom, 8)
             }
             .frame(width: 112)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                     .strokeBorder(isSelected ? AppTheme.accent : .clear, lineWidth: 2)
             }
         }
@@ -178,17 +181,20 @@ struct ExploreView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                 Text(trackCount == 1 ? "1 obra" : "\(trackCount) obras")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .padding(.bottom, 8)
             }
             .frame(width: 112)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                     .strokeBorder(isSelected ? AppTheme.accent : .clear, lineWidth: 2)
             }
         }
@@ -208,7 +214,7 @@ struct ExploreView: View {
                 .accessibilityHidden(true)
         }
         .frame(width: 112, height: 108)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium, style: .continuous))
     }
 
     private var emptyDescription: String {

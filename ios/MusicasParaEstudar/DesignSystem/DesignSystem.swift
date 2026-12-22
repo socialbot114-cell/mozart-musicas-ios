@@ -5,8 +5,38 @@ enum AppTheme {
     static let accent = Color(red: 0.34, green: 0.28, blue: 0.72)
     static let ink = Color(red: 0.11, green: 0.10, blue: 0.18)
 
+    /// Versão mais clara do acento para textos pequenos sobre fundo escuro (modo escuro).
+    static let accentText = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.62, green: 0.56, blue: 0.95, alpha: 1) : UIColor(red: 0.34, green: 0.28, blue: 0.72, alpha: 1) })
+
+    /// Gradiente vertical dos retratos; mesmas cores gravadas em Scripts/prepare_artwork.py.
+    static let portraitGradient = LinearGradient(
+        colors: [Color(red: 28 / 255, green: 26 / 255, blue: 46 / 255),
+                 Color(red: 87 / 255, green: 71 / 255, blue: 184 / 255)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    enum Radius {
+        static let small: CGFloat = 10
+        static let medium: CGFloat = 14
+        static let large: CGFloat = 18
+        static let xl: CGFloat = 26
+    }
+
+    /// Fonte serifada que escala com Dynamic Type. A faixa de tamanho escolhe o text style base.
     static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        .system(size: size, weight: weight, design: .serif)
+        let style: Font.TextStyle
+        if size >= 26 {
+            style = .title
+        } else if size >= 20 {
+            style = .title2
+        } else if size >= 18 {
+            style = .title3
+        } else {
+            // Títulos de 16 pt (cards de coleção, com lineLimit(1)): .title3 seria 20 pt e cortaria o texto.
+            style = .callout
+        }
+        return Font.system(style, design: .serif).weight(weight)
     }
 }
 
@@ -113,12 +143,7 @@ struct TrackArtwork: View {
                 ZStack {
                     // Mesmo gradiente vertical gravado no retrato (ver Scripts/prepare_artwork.py),
                     // para que as laterais de cards retangulares não mostrem uma faixa de cor diferente.
-                    LinearGradient(
-                        colors: [Color(red: 28 / 255, green: 26 / 255, blue: 46 / 255),
-                                 Color(red: 87 / 255, green: 71 / 255, blue: 184 / 255)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    AppTheme.portraitGradient
                     Image(portrait)
                         .resizable()
                         .scaledToFit()
@@ -135,63 +160,170 @@ struct TrackArtwork: View {
 
 struct TrackRow: View {
     let track: Track
+    var isCurrent: Bool = false
+    var isPlaying: Bool = false
     let onPlay: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
             TrackArtwork(track: track)
                 .frame(width: 56, height: 56)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(track.work).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                Text(track.work)
+                    .font(.headline)
+                    .foregroundStyle(isCurrent ? AppTheme.accentText : Color.primary)
+                    .lineLimit(2)
                 Text(track.composer).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                Text(track.category.title).font(.caption2.weight(.semibold)).foregroundStyle(AppTheme.accent).lineLimit(1)
+                Text(track.category.title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(AppTheme.accentText)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(track.durationText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(track.accessibilitySummary(isCurrent: isCurrent, isPlaying: isPlaying))
+            HStack(spacing: 4) {
+                if isCurrent && isPlaying {
+                    Image(systemName: "waveform")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accentText)
+                }
+                Text(track.durationText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .fixedSize()
+            .accessibilityHidden(true)
             Button(action: onPlay) {
-                Image(systemName: "play.fill")
+                Image(systemName: isCurrent && isPlaying ? "pause.fill" : "play.fill")
                     .font(.headline)
                     .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(AppTheme.accent, in: Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(isCurrent && isPlaying ? "Pausar \(track.work)" : "Tocar \(track.work)")
             .accessibilityIdentifier("row.play.\(track.id)")
         }
         .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
     }
 }
 
 struct TrackCard: View {
     let track: Track
+    var isCurrent: Bool = false
+    var isPlaying: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             TrackArtwork(track: track)
                 .frame(height: 120)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "play.fill")
+                    Image(systemName: isCurrent && isPlaying ? "pause.fill" : "play.fill")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(.white)
                         .padding(11)
                         .background(.black.opacity(0.32), in: Circle())
                         .padding(10)
+                        .accessibilityHidden(true)
                 }
-            Text(track.work).font(.headline).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
+            Text(track.work)
+                .font(.headline)
+                .foregroundStyle(isCurrent ? AppTheme.accentText : Color.primary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
             Text(track.composer).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             HStack {
-                Text(track.category.title).font(.caption.weight(.semibold)).foregroundStyle(AppTheme.accent).lineLimit(1)
+                Text(track.category.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.accentText)
+                    .lineLimit(1)
                 Spacer()
+                if isCurrent && isPlaying {
+                    Image(systemName: "waveform")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accentText)
+                        .accessibilityHidden(true)
+                }
                 Text(track.durationText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
+    }
+}
+
+/// Linha de faixa que também observa PlaybackService, para atualizar pausa/tocando sem depender de AppModel.
+struct NowPlayingTrackRow: View {
+    let track: Track
+    let isCurrent: Bool
+    let model: AppModel
+    @ObservedObject var playback: PlaybackService
+    var context: [Track]? = nil
+
+    var body: some View {
+        TrackRow(track: track, isCurrent: isCurrent, isPlaying: isCurrent && playback.isPlaying) {
+            TrackActivation.activate(track, isCurrent: isCurrent, model: model, context: context)
+        }
+    }
+}
+
+/// Card da grade inteiro clicável, com o mesmo comportamento de reprodução da linha.
+struct NowPlayingTrackCard: View {
+    let track: Track
+    let isCurrent: Bool
+    let model: AppModel
+    @ObservedObject var playback: PlaybackService
+    var context: [Track]? = nil
+
+    var body: some View {
+        Button {
+            TrackActivation.activate(track, isCurrent: isCurrent, model: model, context: context)
+        } label: {
+            TrackCard(track: track, isCurrent: isCurrent, isPlaying: isCurrent && playback.isPlaying)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(track.accessibilitySummary(isCurrent: isCurrent, isPlaying: isCurrent && playback.isPlaying))
+        .accessibilityIdentifier("track.\(track.id)")
+    }
+}
+
+/// Ação de tocar de linhas e cards. openPlayer reinicia a faixa, então a faixa atual não passa por ele:
+/// tocando pausa; pausada retoma e abre o player.
+@MainActor
+enum TrackActivation {
+    static func activate(_ track: Track, isCurrent: Bool, model: AppModel, context: [Track]? = nil) {
+        guard isCurrent else {
+            if let context {
+                model.openPlayer(for: track, in: context)
+            } else {
+                model.openPlayer(for: track)
+            }
+            return
+        }
+        if model.playback.isPlaying {
+            model.playback.pause()
+        } else {
+            model.playback.resume()
+            model.showPlayer = true
+        }
+    }
+}
+
+extension Track {
+    /// Rótulo único para VoiceOver: obra, compositor, categoria, duração e estado de reprodução.
+    func accessibilitySummary(isCurrent: Bool, isPlaying: Bool) -> String {
+        var parts = [work, composer, category.title]
+        if durationText != "--:--" {
+            parts.append(durationText)
+        }
+        if isCurrent {
+            parts.append(isPlaying ? "Tocando agora" : "Faixa atual, em pausa")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

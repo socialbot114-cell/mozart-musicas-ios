@@ -23,27 +23,13 @@ struct LibraryView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.favoriteTracks) { track in
-                        Button {
-                            model.openPlayer(for: track)
-                        } label: {
-                            HStack(spacing: 12) {
-                                TrackArtwork(track: track)
-                                    .frame(width: 44, height: 44)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(track.work).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                    Text(track.composer).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                Image("PlayerFavorite")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 26, height: 26)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("favorite.\(track.id)")
+                        FavoriteTrackRow(
+                            track: track,
+                            isCurrent: model.selectedTrack?.id == track.id,
+                            model: model,
+                            playback: model.playback,
+                            context: model.favoriteTracks
+                        )
                     }
                 }
             }
@@ -117,7 +103,7 @@ struct LibraryView: View {
 
             Section {
                 NavigationLink {
-                    CreditsView()
+                    CreditsView(model: model)
                 } label: {
                     Label("Créditos e direitos", systemImage: "checkmark.shield")
                 }
@@ -133,22 +119,83 @@ struct LibraryView: View {
 }
 
 struct CreditsView: View {
+    @ObservedObject var model: AppModel
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Direitos e fontes")
-                    .font(AppTheme.display(22, weight: .bold))
-                Text("Cada gravação publicada possui fonte verificada, licença, território e data de verificação registrados no catálogo incluído no aplicativo. A lista completa é mantida em Catalog/RIGHTS.md.")
+        List {
+            Section {
+                Text("Cada gravação publicada possui fonte verificada, licença, território e data de verificação registrados no catálogo incluído no aplicativo.")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Label("Composições em domínio público", systemImage: "checkmark.circle")
                 Label("Gravações de fonte verificada", systemImage: "checkmark.circle")
-                Label("Distribuição mundial", systemImage: "checkmark.circle")
-                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Direitos e fontes")
             }
-            .padding()
+
+            Section {
+                ForEach(model.approvedTracks) { track in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.work)
+                            .font(.subheadline.weight(.semibold))
+                        Text(track.composer)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(track.license ?? "Licença verificada")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text("Faixas e licenças")
+            }
         }
         .navigationTitle("Créditos")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Favorito com a mesma ação de tocar das outras listas. Destaca a faixa atual e mostra quando ela toca.
+private struct FavoriteTrackRow: View {
+    let track: Track
+    let isCurrent: Bool
+    let model: AppModel
+    @ObservedObject var playback: PlaybackService
+    var context: [Track]? = nil
+
+    var body: some View {
+        let isPlaying = isCurrent && playback.isPlaying
+        Button {
+            TrackActivation.activate(track, isCurrent: isCurrent, model: model, context: context)
+        } label: {
+            HStack(spacing: 12) {
+                TrackArtwork(track: track)
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(track.work)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isCurrent ? AppTheme.accentText : Color.primary)
+                        .lineLimit(1)
+                    Text(track.composer).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                if isPlaying {
+                    Image(systemName: "waveform")
+                        .foregroundStyle(AppTheme.accentText)
+                        .accessibilityHidden(true)
+                }
+                Image("PlayerFavorite")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(track.accessibilitySummary(isCurrent: isCurrent, isPlaying: isPlaying))
+        .accessibilityIdentifier("favorite.\(track.id)")
     }
 }
 

@@ -7,6 +7,8 @@ struct ImmersivePlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var activeSheet: PlayerSheet?
+    @State private var isScrubbing = false
+    @State private var scrubValue: Double = 0
 
     var body: some View {
         Group {
@@ -14,7 +16,7 @@ struct ImmersivePlayerView: View {
                 content(for: track)
             } else {
                 VStack(spacing: 12) {
-                    Image(systemName: "music.note").font(.system(size: 44)).foregroundStyle(.secondary)
+                    Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.secondary)
                     Text("Nenhuma faixa selecionada").font(.headline)
                     Text("Escolha uma obra em Explorar.").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -32,7 +34,16 @@ struct ImmersivePlayerView: View {
     }
 
     private func content(for track: Track) -> some View {
-        VStack(spacing: 0) {
+        GeometryReader { proxy in
+            ScrollView {
+                playerStack(for: track, height: proxy.size.height)
+            }
+        }
+    }
+
+    private func playerStack(for track: Track, height: CGFloat) -> some View {
+        let side = artworkSide(forHeight: height)
+        return VStack(spacing: 0) {
             HStack {
                 Button {
                     dismiss()
@@ -43,6 +54,7 @@ struct ImmersivePlayerView: View {
                         .padding(12)
                         .background(.ultraThinMaterial, in: Circle())
                 }
+                .accessibilityLabel("Fechar player")
                 .accessibilityIdentifier("player.dismiss")
                 Spacer()
                 Text("Tocando agora").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
@@ -58,13 +70,17 @@ struct ImmersivePlayerView: View {
                 .accessibilityIdentifier("player.favorite")
             }
             .padding(.horizontal)
+            .contentShape(Rectangle())
+            .simultaneousGesture(dismissGesture)
 
             Spacer()
 
             TrackArtwork(track: track)
-                .frame(width: artworkSide, height: artworkSide)
+                .frame(width: side, height: side)
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .shadow(color: track.category.colors[0].opacity(0.45), radius: 34, y: 20)
+                .shadow(color: AppTheme.accent.opacity(0.35), radius: 34, y: 20)
+                .contentShape(Rectangle())
+                .simultaneousGesture(dismissGesture)
 
             VStack(spacing: 6) {
                 Text(track.work)
@@ -79,10 +95,24 @@ struct ImmersivePlayerView: View {
             .padding(.top, 28)
 
             VStack(spacing: 6) {
-                Slider(value: progressBinding, in: 0...max(displayDuration(for: track), 1))
-                    .tint(AppTheme.accent)
+                Slider(
+                    value: progressBinding,
+                    in: 0...max(displayDuration(for: track), 1),
+                    onEditingChanged: { editing in
+                        if editing {
+                            scrubValue = playback.currentTime
+                            isScrubbing = true
+                        } else {
+                            playback.seek(to: scrubValue)
+                            isScrubbing = false
+                        }
+                    }
+                )
+                .tint(AppTheme.accent)
+                .accessibilityLabel("Progresso da faixa")
+                .accessibilityValue(Text(progressAccessibilityValue(for: track)))
                 HStack {
-                    Text(Self.format(playback.currentTime)).monospacedDigit()
+                    Text(Self.format(displayedTime)).monospacedDigit()
                     Spacer()
                     Text(track.durationText).monospacedDigit()
                 }
@@ -160,17 +190,39 @@ struct ImmersivePlayerView: View {
             Spacer()
         }
         .padding(.bottom, 20)
+        .frame(minHeight: height)
     }
 
+    /// Enquanto o usuário arrasta, mostra o valor do slider; ao soltar, o seek acontece em onEditingChanged(false).
+    /// Fora de um arrasto (por exemplo, ajuste pelo VoiceOver), o valor vai direto para o seek.
     private var progressBinding: Binding<Double> {
         Binding(
-            get: { playback.currentTime },
-            set: { playback.seek(to: $0) }
+            get: { displayedTime },
+            set: { newValue in
+                scrubValue = newValue
+                if !isScrubbing {
+                    playback.seek(to: newValue)
+                }
+            }
         )
     }
 
-    private var artworkSide: CGFloat {
-        sizeClass == .regular ? 440 : 300
+    private var displayedTime: Double {
+        isScrubbing ? scrubValue : playback.currentTime
+    }
+
+    private var dismissGesture: some Gesture {
+        DragGesture()
+            .onEnded { value in
+                if value.translation.height > 120 {
+                    dismiss()
+                }
+            }
+    }
+
+    private func artworkSide(forHeight height: CGFloat) -> CGFloat {
+        let cap: CGFloat = sizeClass == .regular ? 440 : 300
+        return min(cap, max(120, height - 420))
     }
 
     private func displayDuration(for track: Track) -> Double {
@@ -178,8 +230,36 @@ struct ImmersivePlayerView: View {
         return track.durationSeconds ?? 0
     }
 
+    private func progressAccessibilityValue(for track: Track) -> String {
+        let current = Self.spokenDuration(displayedTime)
+        let total = displayDuration(for: track)
+        guard total.isFinite, total > 0 else { return current }
+        return "\(current) de \(Self.spokenDuration(total))"
+    }
+
     private static func format(_ seconds: Double) -> String {
         Track.format(seconds)
+    }
+
+    private static func spokenDuration(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "0 segundos" }
+        let total = Int(seconds.rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        var parts: [String] = []
+        if hours > 0 {
+            parts.append(hours == 1 ? "1 hora" : "\(hours) horas")
+        }
+        if minutes > 0 {
+            parts.append(minutes == 1 ? "1 minuto" : "\(minutes) minutos")
+        }
+        if secs > 0 || parts.isEmpty {
+            parts.append(secs == 1 ? "1 segundo" : "\(secs) segundos")
+        }
+        guard let last = parts.last else { return "0 segundos" }
+        if parts.count == 1 { return last }
+        return parts.dropLast().joined(separator: ", ") + " e " + last
     }
 }
 

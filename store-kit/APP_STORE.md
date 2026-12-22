@@ -62,6 +62,12 @@ musica,classico,foco,estudo,concentracao,piano,leitura,relaxar,bach,mozart
 - Duração real de cada faixa.
 - Correções na reprodução: a faixa recomeça ao terminar, a tela de bloqueio acompanha o progresso e os controles de próxima e anterior, e a música pausa ao receber uma ligação ou ao desconectar os fones.
 - Ajustes visuais em Foco, na lista de faixas e nos cards de compositores.
+- Reprodução contínua: a próxima faixa começa automaticamente.
+- Retomada: o app abre na última faixa tocada.
+- Barra de progresso no mini player.
+- Indicação da faixa em reprodução.
+- Aviso ao fim da sessão de Foco, com vibração e notificação (se permitida).
+- Explorar mostra só compositores e instrumentos com obras disponíveis.
 
 ## URLs
 

@@ -14,11 +14,15 @@ final class PlaybackService: NSObject, ObservableObject {
     /// Pedidos vindos da tela de bloqueio e da Central de Controle. O AppModel decide a faixa seguinte.
     var onNextTrackRequested: (() -> Void)?
     var onPreviousTrackRequested: (() -> Void)?
+    /// Chamado quando a faixa termina sem repetição. O AppModel decide a faixa seguinte.
+    var onTrackFinished: (() -> Void)?
 
     private let player = AVPlayer()
     private var timeObserver: Any?
     private var itemEndObserver: NSObjectProtocol?
     private var resumeAfterInterruption = false
+    /// Posição salva de uma faixa preparada (sem play). Aplicada na primeira retomada.
+    private var pendingRestoreTime: Double?
 
     override init() {
         super.init()
@@ -39,22 +43,45 @@ final class PlaybackService: NSObject, ObservableObject {
 
     func play(_ track: Track) {
         guard track.rightsStatus == "approved" else { return }
-        currentTrack = track
-        currentTime = 0
-        duration = track.durationSeconds ?? 0
-        resumeAfterInterruption = false
-
-        guard let url = Self.url(for: track) else {
-            player.replaceCurrentItem(with: nil)
+        guard loadTrack(track, startingAt: 0) else {
             isPlaying = false
             updateNowPlaying(for: track)
             return
         }
+        player.play()
+        isPlaying = true
+        updateNowPlaying(for: track)
+    }
 
-        let item = AVPlayerItem(url: url)
+    /// Carrega a faixa sem tocar. Na próxima retomada, o player vai para `seconds` antes de tocar.
+    func prepare(_ track: Track, startingAt seconds: Double) {
+        guard track.rightsStatus == "approved" else { return }
+        let start = seconds.isFinite ? max(0, seconds) : 0
+        player.pause()
+        let loaded = loadTrack(track, startingAt: start)
+        pendingRestoreTime = (loaded && start > 0) ? start : nil
+        isPlaying = false
+        updateNowPlaying(for: track)
+    }
+
+    /// Troca o item do player sem tocar. Retorna false quando o arquivo da faixa não existe.
+    private func loadTrack(_ track: Track, startingAt seconds: Double) -> Bool {
+        currentTrack = track
+        currentTime = seconds
+        duration = track.durationSeconds ?? 0
+        resumeAfterInterruption = false
+        pendingRestoreTime = nil
         if let itemEndObserver {
             NotificationCenter.default.removeObserver(itemEndObserver)
+            self.itemEndObserver = nil
         }
+
+        guard let url = Self.url(for: track) else {
+            player.replaceCurrentItem(with: nil)
+            return false
+        }
+
+        let item = AVPlayerItem(url: url)
         itemEndObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
             object: item,
@@ -63,9 +90,7 @@ final class PlaybackService: NSObject, ObservableObject {
             Task { @MainActor in self?.handleItemDidEnd() }
         }
         player.replaceCurrentItem(with: item)
-        player.play()
-        isPlaying = true
-        updateNowPlaying(for: track)
+        return true
     }
 
     func toggle() {
@@ -78,6 +103,12 @@ final class PlaybackService: NSObject, ObservableObject {
 
     func resume() {
         guard currentTrack != nil else { return }
+        if let restoreTime = pendingRestoreTime {
+            // Primeira retomada depois de restaurar a posição salva.
+            pendingRestoreTime = nil
+            player.seek(to: CMTime(seconds: restoreTime, preferredTimescale: 600))
+            currentTime = restoreTime
+        }
         // Depois do fim da faixa, o play recomeça do início em vez de parar no final.
         if duration > 0, currentTime >= duration - 0.5 {
             player.seek(to: .zero)
@@ -95,6 +126,7 @@ final class PlaybackService: NSObject, ObservableObject {
     }
 
     func seek(to seconds: Double) {
+        pendingRestoreTime = nil
         let upper = duration > 0 ? duration : seconds
         let clamped = max(0, min(seconds, upper))
         player.seek(to: CMTime(seconds: clamped, preferredTimescale: 600))
@@ -104,6 +136,11 @@ final class PlaybackService: NSObject, ObservableObject {
 
     func toggleRepeat() {
         isRepeating.toggle()
+    }
+
+    /// Restaura a preferência de repetição salva, sem alterar a reprodução.
+    func setRepeating(_ enabled: Bool) {
+        isRepeating = enabled
     }
 
     func toggleMute() {
@@ -117,11 +154,13 @@ final class PlaybackService: NSObject, ObservableObject {
             player.play()
             currentTime = 0
             isPlaying = true
+            updateNowPlayingPlayback()
         } else {
             isPlaying = false
             currentTime = duration
+            updateNowPlayingPlayback()
+            onTrackFinished?()
         }
-        updateNowPlayingPlayback()
     }
 
     private static func url(for track: Track) -> URL? {
@@ -141,7 +180,10 @@ final class PlaybackService: NSObject, ObservableObject {
             queue: .main
         ) { [weak self] time in
             guard let self else { return }
-            self.currentTime = time.seconds
+            // Antes de retomar uma posição restaurada, o player ainda está no início: não sobrescreve.
+            if self.pendingRestoreTime == nil {
+                self.currentTime = time.seconds
+            }
             if let itemDuration = self.player.currentItem?.duration.seconds,
                itemDuration.isFinite, itemDuration > 0 {
                 self.duration = itemDuration

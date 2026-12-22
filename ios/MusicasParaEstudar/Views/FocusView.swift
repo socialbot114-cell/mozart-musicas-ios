@@ -1,17 +1,34 @@
 import SwiftUI
+import UIKit
 
 struct FocusView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = FocusStore()
     @AppStorage("focus.endDate") private var endDateInterval = 0.0
     @AppStorage("focus.durationMinutes") private var minutes = 25
+    @AppStorage("focus.sessionMinutes") private var sessionMinutes = 25
     @AppStorage("focus.studyObject") private var selectedStudyObject = "BooksStack"
-    @State private var remaining = 25 * 60
+    @State private var remaining: Int
     @State private var running = false
+    @State private var notificationTask: Task<Void, Never>? = nil
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    init() {
+        // Mostrador inicial segue a duração salva no seletor, para não divergir do registro.
+        let storedMinutes = UserDefaults.standard.integer(forKey: "focus.durationMinutes")
+        _remaining = State(initialValue: (storedMinutes > 0 ? storedMinutes : 25) * 60)
+    }
 
     private var currentStudyObject: StudyObjectArtwork {
         ArtworkCatalog.studyObjects.first { $0.assetName == selectedStudyObject } ?? ArtworkCatalog.studyObjects[0]
+    }
+
+    private var remainingAccessibilityLabel: String {
+        let minutesPart = remaining / 60
+        let secondsPart = remaining % 60
+        let minuteUnit = minutesPart == 1 ? "minuto" : "minutos"
+        let secondUnit = secondsPart == 1 ? "segundo" : "segundos"
+        return "Tempo restante: \(minutesPart) \(minuteUnit) e \(secondsPart) \(secondUnit)"
     }
 
     var body: some View {
@@ -51,9 +68,11 @@ struct FocusView: View {
                 .frame(height: 166)
 
                 Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
-                    .font(.system(size: 56, weight: .light, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded).weight(.light))
                     .monospacedDigit()
-                    .accessibilityLabel("Tempo restante: \(remaining / 60) minutos e \(remaining % 60) segundos")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityLabel(remainingAccessibilityLabel)
 
                 Picker("Duração da sessão", selection: $minutes) {
                     ForEach([25, 50, 90], id: \.self) { Text("\($0) min").tag($0) }
@@ -64,7 +83,9 @@ struct FocusView: View {
 
                 Button(running ? "Pausar" : "Começar") { toggleTimer() }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .tint(AppTheme.accent)
+                    .frame(minHeight: 44)
                     .accessibilityHint(running ? "Pausa a contagem regressiva" : "Inicia a contagem regressiva")
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -138,9 +159,19 @@ struct FocusView: View {
             updateRemaining(at: Date())
             running = false
             endDateInterval = 0
+            notificationTask?.cancel()
+            notificationTask = nil
+            FocusNotifications.cancelEnd()
         } else {
-            endDateInterval = Date().addingTimeInterval(TimeInterval(remaining)).timeIntervalSince1970
+            let seconds = remaining
+            let sessionLength = minutes
+            endDateInterval = Date().addingTimeInterval(TimeInterval(seconds)).timeIntervalSince1970
+            sessionMinutes = sessionLength
             running = true
+            notificationTask?.cancel()
+            notificationTask = Task {
+                await FocusNotifications.scheduleEnd(in: seconds, minutes: sessionLength)
+            }
         }
     }
 
@@ -156,7 +187,11 @@ struct FocusView: View {
         if remaining == 0 {
             endDateInterval = 0
             running = false
-            store.record(minutes: minutes)
+            store.record(minutes: sessionMinutes)
+            notificationTask?.cancel()
+            notificationTask = nil
+            FocusNotifications.cancelEnd()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
             remaining = minutes * 60
         }
     }

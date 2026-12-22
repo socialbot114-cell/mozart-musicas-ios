@@ -38,23 +38,41 @@ struct HomeView: View {
             }
             Spacer()
             Image(systemName: "music.note.list")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 48, height: 48)
-                .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: AppTheme.Radius.medium, style: .continuous))
                 .accessibilityHidden(true)
         }
         .padding(.horizontal)
         .padding(.top, 12)
     }
 
+    /// Categoria do destaque conforme o horário. Se ela estiver vazia, usa a primeira com faixas.
+    private var heroCategory: MusicCategory? {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let preferred: MusicCategory
+        switch hour {
+        case 5...11:
+            preferred = .classicaLeitura
+        case 12...17:
+            preferred = .pianoEstudar
+        case 18...21:
+            preferred = .focoProfundo
+        default:
+            preferred = .pianoDormir
+        }
+        if !model.tracks(in: preferred).isEmpty {
+            return preferred
+        }
+        return model.categories.first
+    }
+
     private var hero: some View {
-        let category = MusicCategory.focoProfundo
-        let tracks = model.tracks(in: category)
-        return Group {
-            if let first = tracks.first {
+        Group {
+            if let category = heroCategory, let first = model.tracks(in: category).first {
                 Button {
-                    model.openPlayer(for: first)
+                    model.openPlayer(for: first, in: model.tracks(in: category))
                 } label: {
                     ZStack(alignment: .bottomLeading) {
                         CategoryArtwork(category: category)
@@ -72,7 +90,7 @@ struct HomeView: View {
                         .padding(22)
                     }
                     .frame(height: 240)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.xl, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("hero.play")
@@ -126,9 +144,9 @@ struct HomeView: View {
                                 .padding(12)
                             }
                             .frame(width: 178, height: 154)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                                     .strokeBorder(.primary.opacity(0.06))
                             }
                         }
@@ -144,17 +162,36 @@ struct HomeView: View {
     private func continueListening(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("Continuar ouvindo")
-            TrackRow(track: track) { model.openPlayer(for: track) }
+            NowPlayingTrackRow(track: track, isCurrent: true, model: model, playback: model.playback)
                 .padding(.horizontal)
         }
     }
 
     private var allMusicSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("Todos os clássicos")
+            HStack(alignment: .firstTextBaseline) {
+                Text("Todos os clássicos")
+                    .font(AppTheme.display(20, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                NavigationLink {
+                    ExploreView(model: model)
+                } label: {
+                    Text("Ver tudo")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.accentText)
+                }
+                .accessibilityIdentifier("home.seeAll")
+            }
+            .padding(.horizontal)
             LazyVStack(spacing: 10) {
                 ForEach(Array(model.approvedTracks.prefix(8))) { track in
-                    TrackRow(track: track) { model.openPlayer(for: track) }
+                    NowPlayingTrackRow(
+                        track: track,
+                        isCurrent: model.selectedTrack?.id == track.id,
+                        model: model,
+                        playback: model.playback
+                    )
                 }
             }
             .padding(.horizontal)
