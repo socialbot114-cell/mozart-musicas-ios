@@ -26,9 +26,25 @@ struct HomeView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    /// Saudação conforme o horário local (5h–11h, 12h–17h; o restante é noite).
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 5..<12:
+            return "Bom dia"
+        case 12..<18:
+            return "Boa tarde"
+        default:
+            return "Boa noite"
+        }
+    }
+
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .center, spacing: AppTheme.Spacing.m) {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+                Text(greeting)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.accentText)
                 Text("Músicas para Estudar")
                     .font(AppTheme.display(27, weight: .bold))
                     .foregroundStyle(.primary)
@@ -76,7 +92,7 @@ struct HomeView: View {
                 } label: {
                     ZStack(alignment: .bottomLeading) {
                         CategoryArtwork(category: category)
-                        LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                        LinearGradient(colors: [.clear, .black.opacity(0.62)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Em destaque").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.85)).textCase(.uppercase)
                             Text(category.title).font(AppTheme.display(26, weight: .bold)).foregroundStyle(.white)
@@ -92,7 +108,7 @@ struct HomeView: View {
                     .frame(height: 240)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.xl, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableCardStyle())
                 .accessibilityIdentifier("hero.play")
             }
         }
@@ -100,10 +116,12 @@ struct HomeView: View {
     }
 
     private var collectionsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.l) {
             sectionTitle("Coleções em destaque")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+            // Folga vertical dentro do scroll para a sombra dos cards não ser cortada; a margem negativa
+            // devolve o espaçamento original ao layout.
+            ScrollView(.horizontal) {
+                HStack(spacing: AppTheme.Spacing.m) {
                     ForEach(ArtworkCatalog.collections) { collection in
                         NavigationLink {
                             ExploreView(
@@ -149,13 +167,17 @@ struct HomeView: View {
                                 RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
                                     .strokeBorder(.primary.opacity(0.06))
                             }
+                            .appCardShadow()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableCardStyle())
                         .accessibilityIdentifier("collection.\(collection.id)")
                     }
                 }
                 .padding(.horizontal)
+                .padding(.vertical, AppTheme.Spacing.l)
             }
+            .scrollIndicators(.hidden)
+            .padding(.vertical, -AppTheme.Spacing.l)
         }
     }
 
@@ -170,9 +192,12 @@ struct HomeView: View {
     private var allMusicSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Todos os clássicos")
-                    .font(AppTheme.display(20, weight: .semibold))
-                    .foregroundStyle(.primary)
+                HStack(spacing: AppTheme.Spacing.s) {
+                    sectionAccent
+                    Text("Todos os clássicos")
+                        .font(AppTheme.display(20, weight: .semibold))
+                        .foregroundStyle(.primary)
+                }
                 Spacer()
                 NavigationLink {
                     ExploreView(model: model)
@@ -198,10 +223,21 @@ struct HomeView: View {
         }
     }
 
+    /// Traço decorativo que antecede os títulos de seção.
+    private var sectionAccent: some View {
+        Capsule()
+            .fill(AppTheme.accent)
+            .frame(width: 24, height: 3)
+            .accessibilityHidden(true)
+    }
+
     private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .font(AppTheme.display(20, weight: .semibold))
-            .foregroundStyle(.primary)
-            .padding(.horizontal)
+        HStack(spacing: AppTheme.Spacing.s) {
+            sectionAccent
+            Text(text)
+                .font(AppTheme.display(20, weight: .semibold))
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal)
     }
 }

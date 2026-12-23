@@ -81,12 +81,24 @@ struct FocusView: View {
                 .disabled(running)
                 .onChange(of: minutes) { _, value in remaining = value * 60 }
 
-                Button(running ? "Pausar" : "Começar") { toggleTimer() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(AppTheme.accent)
-                    .frame(minHeight: 44)
-                    .accessibilityHint(running ? "Pausa a contagem regressiva" : "Inicia a contagem regressiva")
+                HStack(spacing: 12) {
+                    Button(running ? "Pausar" : "Começar") { toggleTimer() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .tint(AppTheme.accent)
+                        .frame(minHeight: 44)
+                        .accessibilityHint(running ? "Pausa a contagem regressiva" : "Inicia a contagem regressiva")
+
+                    if canReset {
+                        Button("Reiniciar") { resetTimer() }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .tint(AppTheme.accent)
+                            .frame(minHeight: 44)
+                            .accessibilityHint("Volta a contagem para a duração escolhida")
+                            .accessibilityIdentifier("focus.reset")
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
@@ -139,7 +151,7 @@ struct FocusView: View {
                     .frame(height: 24)
                     .accessibilityHidden(true)
 
-                Text("\(store.completedMinutes) minutos estudados · \(store.sessions) sessões")
+                Text(FocusFormat.summary(minutes: store.completedMinutes, sessions: store.sessions))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -175,23 +187,41 @@ struct FocusView: View {
         }
     }
 
+    /// Reiniciar aparece só com a sessão pausada e tempo já decorrido.
+    private var canReset: Bool {
+        !running && remaining != minutes * 60
+    }
+
     private func restoreTimer() {
         guard endDateInterval > 0 else { return }
         running = true
         updateRemaining(at: Date())
     }
 
+    private func resetTimer() {
+        guard !running else { return }
+        endDateInterval = 0
+        remaining = minutes * 60
+        notificationTask?.cancel()
+        notificationTask = nil
+        FocusNotifications.cancelEnd()
+    }
+
     private func updateRemaining(at date: Date) {
         guard endDateInterval > 0 else { return }
-        remaining = max(0, Int(ceil(endDateInterval - date.timeIntervalSince1970)))
+        let endedAt = endDateInterval
+        remaining = max(0, Int(ceil(endedAt - date.timeIntervalSince1970)))
         if remaining == 0 {
+            // Zera o fim antes de registrar: onAppear e scenePhase podem chamar restoreTimer de novo sem achar sessão ativa.
             endDateInterval = 0
             running = false
-            store.record(minutes: sessionMinutes)
             notificationTask?.cancel()
             notificationTask = nil
             FocusNotifications.cancelEnd()
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            // A sessão conta uma única vez, mesmo que o fim seja reconhecido por mais de um caminho.
+            if store.recordCompletion(minutes: sessionMinutes, endedAt: endedAt) {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
             remaining = minutes * 60
         }
     }

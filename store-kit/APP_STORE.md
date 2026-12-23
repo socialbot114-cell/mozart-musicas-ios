@@ -29,7 +29,7 @@ Cada gravação publicada tem fonte, licença e território verificados. A exper
 Recursos:
 
 - 50 gravações de domínio público com origem verificada.
-- Seis coleções: Foco profundo, Piano para dormir, Piano para estudar, Clássica para leitura, Barroco e Música brasileira.
+- Seis categorias: Foco profundo, Piano para dormir, Piano para estudar, Clássica para leitura, Barroco e Música brasileira.
 - Player imersivo com progresso e controles de reprodução.
 - Mini-player persistente para retomar a qualquer momento.
 - Contribuição avulsa e opcional de R$ 10 para apoiar o desenvolvimento, processada pela App Store.
@@ -99,9 +99,9 @@ Para testar:
 7. Em Biblioteca, veja a opção de contribuição avulsa e opcional para apoiar o app. O preço é exibido pela App Store.
 8. Toque em `Contribuir`, confirme a compra sandbox de R$ 10,00 e, quando aplicável, teste `Restaurar compra`.
 
-Não é necessário criar conta ou conceder permissões. A música funciona offline; a contribuição opcional é processada pela App Store e requer conexão. Não há anúncios, rastreamento ou conteúdo que exija autenticação. As gravações são de domínio público com origem verificada.
+Não é necessário criar conta. A única permissão é opcional: o aviso de fim de sessão do Foco, pedido só ao tocar em Começar. A música funciona offline; a contribuição opcional é processada pela App Store e requer conexão. Não há anúncios, rastreamento ou conteúdo que exija autenticação. As gravações são de domínio público com origem verificada.
 
-Antes do reenvio, vincule o IAP `musicapara.estudar.donation.r10` (status informado: `Pronto para revisão`) à versão 1.1 e anexe em `App Review Information` uma gravação feita em aparelho físico que comece na tela de Início e mostre os recursos principais e uma compra sandbox concluída.
+(Notas completas, em inglês e português, em `store-kit/REVIEW_NOTES.md`.)
 
 Obrigado.
 

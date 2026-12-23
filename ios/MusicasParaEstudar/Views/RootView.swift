@@ -292,9 +292,8 @@ struct PhoneTabView: View {
 
     private func addingMiniPlayer<Content: View>(to content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if model.selectedTrack != nil && !model.showPlayer {
-                MiniPlayerView(model: model, playback: model.playback)
-            }
+            // MiniPlayerView decide sozinho quando aparece, para poder animar a entrada.
+            MiniPlayerView(model: model, playback: model.playback)
         }
     }
 }
@@ -306,31 +305,53 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
 
 struct AdaptiveSplitView: View {
     @ObservedObject var model: AppModel
-    @State private var selection: SidebarItem? = .home
+    @State private var selectedItem: SidebarItem = .home
+
+    /// A lista trabalha com Optional, mas a seleção guardada é sempre um item: um nil vindo do sistema é ignorado.
+    private var sidebarSelection: Binding<SidebarItem?> {
+        Binding<SidebarItem?>(
+            get: { selectedItem },
+            set: { newValue in
+                if let newValue = newValue {
+                    selectedItem = newValue
+                }
+            }
+        )
+    }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: sidebarSelection) {
                 Label("Início", systemImage: "house.fill").tag(SidebarItem.home)
                 Label("Explorar", systemImage: "square.grid.2x2").tag(SidebarItem.explore)
                 Label("Foco", systemImage: "timer").tag(SidebarItem.focus)
                 Label("Biblioteca", systemImage: "books.vertical.fill").tag(SidebarItem.library)
             }
+            .listStyle(.sidebar)
             .navigationTitle("Músicas para Estudar")
         } detail: {
-            Group {
-                switch selection ?? .home {
-                case .home: HomeView(model: model)
-                case .explore: ExploreView(model: model)
-                case .focus: FocusView()
-                case .library: LibraryView(model: model)
-                }
+            // Cada item tem a própria pilha de navegação; trocar de item recria a pilha e volta à raiz.
+            NavigationStack {
+                detailContent
             }
+            .id(selectedItem)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if model.selectedTrack != nil && !model.showPlayer {
-                    MiniPlayerView(model: model, playback: model.playback)
-                }
+                MiniPlayerView(model: model, playback: model.playback)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var detailContent: some View {
+        switch selectedItem {
+        case .home:
+            HomeView(model: model)
+        case .explore:
+            ExploreView(model: model)
+        case .focus:
+            FocusView()
+        case .library:
+            LibraryView(model: model)
         }
     }
 }

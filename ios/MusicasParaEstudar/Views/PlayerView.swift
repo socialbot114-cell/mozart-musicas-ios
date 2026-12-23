@@ -6,6 +6,7 @@ struct ImmersivePlayerView: View {
     @ObservedObject var playback: PlaybackService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var activeSheet: PlayerSheet?
     @State private var isScrubbing = false
     @State private var scrubValue: Double = 0
@@ -36,99 +37,141 @@ struct ImmersivePlayerView: View {
     private func content(for track: Track) -> some View {
         GeometryReader { proxy in
             ScrollView {
-                playerStack(for: track, height: proxy.size.height)
+                playerStack(for: track, size: proxy.size)
             }
         }
     }
 
-    private func playerStack(for track: Track, height: CGFloat) -> some View {
-        let side = artworkSide(forHeight: height)
+    private func playerStack(for track: Track, size: CGSize) -> some View {
+        let side = artworkSide(for: size)
         return VStack(spacing: 0) {
-            HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .padding(12)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .accessibilityLabel("Fechar player")
-                .accessibilityIdentifier("player.dismiss")
-                Spacer()
-                Text("Tocando agora").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    model.toggleFavorite(track)
-                } label: {
-                    PlayerControlArtwork(assetName: "PlayerFavorite", selected: model.isFavorite(track), size: 30)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.isFavorite(track) ? "Remover dos favoritos" : "Adicionar aos favoritos")
-                .accessibilityValue(model.isFavorite(track) ? "Favorito" : "")
-                .accessibilityIdentifier("player.favorite")
-            }
-            .padding(.horizontal)
-            .contentShape(Rectangle())
-            .simultaneousGesture(dismissGesture)
+            topBar(for: track)
 
             Spacer()
 
-            TrackArtwork(track: track)
-                .frame(width: side, height: side)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .shadow(color: AppTheme.accent.opacity(0.35), radius: 34, y: 20)
-                .contentShape(Rectangle())
-                .simultaneousGesture(dismissGesture)
-
-            VStack(spacing: 6) {
-                Text(track.work)
-                    .font(AppTheme.display(24, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                Text(track.composer).font(.subheadline).foregroundStyle(.secondary)
-                Text(track.category.title).font(.caption.weight(.semibold)).foregroundStyle(AppTheme.accent)
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 28)
-
-            VStack(spacing: 6) {
-                Slider(
-                    value: progressBinding,
-                    in: 0...max(displayDuration(for: track), 1),
-                    onEditingChanged: { editing in
-                        if editing {
-                            scrubValue = playback.currentTime
-                            isScrubbing = true
-                        } else {
-                            playback.seek(to: scrubValue)
-                            isScrubbing = false
-                        }
+            if sizeClass == .regular {
+                // iPad: arte à esquerda; informações e controles à direita.
+                HStack(alignment: .center, spacing: 48) {
+                    artwork(for: track, side: side)
+                    VStack(spacing: 0) {
+                        titleBlock(for: track)
+                        progressBlock(for: track)
+                        controlRows(for: track)
                     }
-                )
-                .tint(AppTheme.accent)
-                .accessibilityLabel("Progresso da faixa")
-                .accessibilityValue(Text(progressAccessibilityValue(for: track)))
-                HStack {
-                    Text(Self.format(displayedTime)).monospacedDigit()
-                    Spacer()
-                    Text(track.durationText).monospacedDigit()
+                    .frame(maxWidth: 440)
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 32)
+            } else {
+                artwork(for: track, side: side)
+                titleBlock(for: track)
+                progressBlock(for: track)
+                controlRows(for: track)
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 28)
 
+            Spacer()
+        }
+        .padding(.bottom, 20)
+        .frame(minHeight: size.height)
+    }
+
+    private func topBar(for track: Track) -> some View {
+        HStack {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .padding(12)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .accessibilityLabel("Fechar player")
+            .accessibilityIdentifier("player.dismiss")
+            Spacer()
+            Text("Tocando agora").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+            Spacer()
+            Button {
+                PlayerHaptics.impact()
+                model.toggleFavorite(track)
+            } label: {
+                PlayerControlArtwork(assetName: "PlayerFavorite", selected: model.isFavorite(track), size: 30)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.isFavorite(track) ? "Remover dos favoritos" : "Adicionar aos favoritos")
+            .accessibilityValue(model.isFavorite(track) ? "Favorito" : "")
+            .accessibilityIdentifier("player.favorite")
+        }
+        .padding(.horizontal)
+        .contentShape(Rectangle())
+        .simultaneousGesture(dismissGesture)
+    }
+
+    private func artwork(for track: Track, side: CGFloat) -> some View {
+        TrackArtwork(track: track)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .shadow(color: AppTheme.accent.opacity(0.35), radius: 34, y: 20)
+            .contentShape(Rectangle())
+            .simultaneousGesture(dismissGesture)
+    }
+
+    private func titleBlock(for track: Track) -> some View {
+        VStack(spacing: 6) {
+            Text(track.work)
+                .font(AppTheme.display(24, weight: .bold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+            Text(track.composer).font(.subheadline).foregroundStyle(.secondary)
+            Text(track.category.title).font(.caption.weight(.semibold)).foregroundStyle(AppTheme.accent)
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 28)
+    }
+
+    private func progressBlock(for track: Track) -> some View {
+        VStack(spacing: 6) {
+            Slider(
+                value: progressBinding,
+                in: 0...max(displayDuration(for: track), 1),
+                onEditingChanged: { editing in
+                    if editing {
+                        scrubValue = playback.currentTime
+                        isScrubbing = true
+                    } else {
+                        playback.seek(to: scrubValue)
+                        isScrubbing = false
+                        PlayerHaptics.selection()
+                    }
+                }
+            )
+            .tint(AppTheme.accent)
+            .accessibilityLabel("Progresso da faixa")
+            .accessibilityValue(Text(progressAccessibilityValue(for: track)))
+            HStack {
+                Text(Self.format(displayedTime)).monospacedDigit()
+                Spacer()
+                Text(track.durationText).monospacedDigit()
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 32)
+        .padding(.top, 28)
+    }
+
+    private func controlRows(for track: Track) -> some View {
+        VStack(spacing: 0) {
             HStack(spacing: 8) {
                 playerButton(assetName: "PlayerShuffle", title: "Aleatório", identifier: "player.shuffle", selected: model.shuffleEnabled) {
+                    PlayerHaptics.impact()
                     model.shuffleEnabled.toggle()
                 }
                 playerButton(assetName: "PlayerPrevious", title: "Faixa anterior", identifier: "player.previous") {
+                    PlayerHaptics.impact()
                     model.playPreviousTrack(from: track)
                 }
                 Button {
+                    PlayerHaptics.impact()
                     playback.toggle()
                 } label: {
                     Image(playback.isPlaying ? "PlayerPause" : "PlayerPlay")
@@ -137,14 +180,17 @@ struct ImmersivePlayerView: View {
                         .frame(width: 62, height: 62)
                         .frame(width: 76, height: 76)
                         .background(AppTheme.accent, in: Circle())
+                        .animation(reduceMotion ? nil : Animation.snappy, value: playback.isPlaying)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playback.isPlaying ? "Pausar" : "Reproduzir")
                 .accessibilityIdentifier("player.toggle")
                 playerButton(assetName: "PlayerNext", title: "Próxima faixa", identifier: "player.next") {
+                    PlayerHaptics.impact()
                     model.playNextTrack(after: track)
                 }
                 playerButton(assetName: "PlayerRepeat", title: "Repetir faixa", identifier: "player.repeat", selected: playback.isRepeating) {
+                    PlayerHaptics.impact()
                     playback.toggleRepeat()
                 }
             }
@@ -186,11 +232,7 @@ struct ImmersivePlayerView: View {
                 .accessibilityIdentifier("player.more")
             }
             .padding(.top, 12)
-
-            Spacer()
         }
-        .padding(.bottom, 20)
-        .frame(minHeight: height)
     }
 
     /// Enquanto o usuário arrasta, mostra o valor do slider; ao soltar, o seek acontece em onEditingChanged(false).
@@ -220,9 +262,12 @@ struct ImmersivePlayerView: View {
             }
     }
 
-    private func artworkSide(forHeight height: CGFloat) -> CGFloat {
-        let cap: CGFloat = sizeClass == .regular ? 440 : 300
-        return min(cap, max(120, height - 420))
+    /// Iguais ao layout de iPhone quando a largura é compacta. No iPad (largura regular), a arte ocupa a coluna da esquerda.
+    private func artworkSide(for size: CGSize) -> CGFloat {
+        if sizeClass == .regular {
+            return min(560, max(200, min(size.height - 240, size.width * 0.42)))
+        }
+        return min(300, max(120, size.height - 420))
     }
 
     private func displayDuration(for track: Track) -> Double {
@@ -275,6 +320,19 @@ private enum PlayerSheet: Identifiable {
     }
 }
 
+/// Feedback tátil do player. Gera o toque na hora, sem guardar o gerador.
+private enum PlayerHaptics {
+    static func impact() {
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+    }
+
+    static func selection() {
+        let generator = UISelectionFeedbackGenerator()
+        generator.selectionChanged()
+    }
+}
+
 private func playerButton(
     assetName: String,
     title: String,
@@ -295,6 +353,7 @@ private struct PlayerControlArtwork: View {
     let assetName: String
     let selected: Bool
     var size: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(assetName)
@@ -306,6 +365,7 @@ private struct PlayerControlArtwork: View {
                 selected ? AppTheme.accent.opacity(0.16) : Color(.secondarySystemGroupedBackground),
                 in: Circle()
             )
+            .animation(reduceMotion ? nil : Animation.snappy, value: selected)
             .overlay(Circle().strokeBorder(.primary.opacity(0.05)))
             .contentShape(Circle())
     }
@@ -374,7 +434,7 @@ private struct TrackDetailsSheet: View {
                     LabeledContent("Compositor", value: track.composer)
                 }
                 Section("Gravação e direitos") {
-                    LabeledContent("Licença", value: track.license ?? "Não informada")
+                    LabeledContent("Licença", value: track.licenseDisplay ?? "Não informada")
                     LabeledContent("Situação", value: track.rightsStatus == "approved" ? "Aprovada" : "Em revisão")
                     if let source = track.sourceUrl {
                         Link("Abrir fonte da gravação", destination: source)

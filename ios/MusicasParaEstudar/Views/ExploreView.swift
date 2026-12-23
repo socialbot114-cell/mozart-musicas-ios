@@ -8,6 +8,7 @@ struct ExploreView: View {
     @State private var selectedComposer: String?
     @State private var selectedInstrument: String?
     @State private var artworkShowcase: ArtworkShowcase = .composers
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel, initialCategoryKey: String? = nil, initialComposer: String? = nil) {
         _model = ObservedObject(wrappedValue: model)
@@ -36,6 +37,20 @@ struct ExploreView: View {
         return tracks
     }
 
+    /// Animação das mudanças de filtro; nula quando "Reduzir movimento" está ativo.
+    private var filterAnimation: Animation? {
+        reduceMotion ? nil : Animation.snappy
+    }
+
+    private func clearFilters() {
+        withAnimation(filterAnimation) {
+            query = ""
+            selectedCategory = nil
+            selectedComposer = nil
+            selectedInstrument = nil
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -44,8 +59,15 @@ struct ExploreView: View {
                     artworkDiscoverySection
                 }
                 if filtered.isEmpty {
-                    ContentUnavailableView("Nada encontrado", systemImage: "magnifyingglass", description: Text(emptyDescription))
-                        .padding(.top, 60)
+                    ContentUnavailableView("Nada encontrado", systemImage: "magnifyingglass", description: Text(emptyDescription)) {
+                        Button("Limpar filtros") {
+                            clearFilters()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        .accessibilityIdentifier("explore.clear")
+                    }
+                    .padding(.top, 60)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
                         ForEach(filtered) { track in
@@ -69,27 +91,32 @@ struct ExploreView: View {
     }
 
     private var categoryChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 chip(title: "Todos", isSelected: selectedCategory == nil) {
-                    selectedCategory = nil
-                    selectedComposer = nil
-                    selectedInstrument = nil
+                    withAnimation(filterAnimation) {
+                        selectedCategory = nil
+                        selectedComposer = nil
+                        selectedInstrument = nil
+                    }
                 }
                 ForEach(model.categories) { category in
                     chip(title: category.title, isSelected: selectedCategory?.key == category.key) {
-                        selectedCategory = category
-                        selectedComposer = nil
-                        selectedInstrument = nil
+                        withAnimation(filterAnimation) {
+                            selectedCategory = category
+                            selectedComposer = nil
+                            selectedInstrument = nil
+                        }
                     }
                 }
             }
             .padding(.horizontal)
         }
+        .scrollIndicators(.hidden)
     }
 
     private var artworkDiscoverySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             Picker("Arte para explorar", selection: $artworkShowcase) {
                 Text("Compositores").tag(ArtworkShowcase.composers)
                 Text("Instrumentos").tag(ArtworkShowcase.instruments)
@@ -98,7 +125,9 @@ struct ExploreView: View {
             .padding(.horizontal)
             .accessibilityIdentifier("explore.artwork.mode")
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            // Folga vertical dentro do scroll para a sombra dos cards não ser cortada; a margem negativa
+            // devolve o espaçamento original ao layout.
+            ScrollView(.horizontal) {
                 LazyHStack(spacing: 12) {
                     if artworkShowcase == .composers {
                         ForEach(availableComposers) { composer in
@@ -111,7 +140,10 @@ struct ExploreView: View {
                     }
                 }
                 .padding(.horizontal)
+                .padding(.vertical, 16)
             }
+            .scrollIndicators(.hidden)
+            .padding(.vertical, -16)
         }
     }
 
@@ -158,12 +190,13 @@ struct ExploreView: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
-                    .strokeBorder(isSelected ? AppTheme.accent : .clear, lineWidth: 2)
+                    .strokeBorder(isSelected ? AppTheme.accent : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 0.5)
             }
+            .appCardShadow()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .accessibilityLabel("Filtrar por \(composer.name)")
-        .accessibilityValue(isSelected ? "Selecionado" : "\(trackCount) obras")
+        .accessibilityValue(isSelected ? "Selecionado" : (trackCount == 1 ? "1 obra" : "\(trackCount) obras"))
         .accessibilityIdentifier("composer.\(composer.id)")
     }
 
@@ -195,12 +228,13 @@ struct ExploreView: View {
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous)
-                    .strokeBorder(isSelected ? AppTheme.accent : .clear, lineWidth: 2)
+                    .strokeBorder(isSelected ? AppTheme.accent : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 0.5)
             }
+            .appCardShadow()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .accessibilityLabel("Filtrar por \(instrument.name)")
-        .accessibilityValue(isSelected ? "Selecionado" : "\(trackCount) obras")
+        .accessibilityValue(isSelected ? "Selecionado" : (trackCount == 1 ? "1 obra" : "\(trackCount) obras"))
         .accessibilityIdentifier("instrument.\(instrument.id)")
     }
 
@@ -234,6 +268,7 @@ struct ExploreView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(minHeight: 36)
                 .background(isSelected ? AppTheme.accent : Color(.secondarySystemGroupedBackground), in: Capsule())
         }
         .buttonStyle(.plain)

@@ -20,6 +20,28 @@ final class FocusStore: ObservableObject {
         defaults.set(completedMinutes, forKey: "focus.completedMinutes")
         defaults.set(sessions, forKey: "focus.sessions")
     }
+
+    /// Registra o fim de uma sessão uma única vez. `endedAt` é o instante previsto do fim (o mesmo valor
+    /// de focus.endDate). Chamadas repetidas com o mesmo fim (onAppear, scenePhase, outra instância da tela)
+    /// são ignoradas, inclusive depois de reabrir o app. Retorna false quando nada foi registrado.
+    @discardableResult
+    func recordCompletion(minutes: Int, endedAt: TimeInterval) -> Bool {
+        guard endedAt > 0, defaults.double(forKey: Self.lastCompletedEndKey) != endedAt else { return false }
+        defaults.set(endedAt, forKey: Self.lastCompletedEndKey)
+        record(minutes: minutes)
+        return true
+    }
+
+    private static let lastCompletedEndKey = "focus.lastCompletedEnd"
+}
+
+/// Resumo de Foco com singular e plural corretos: "1 minuto estudado · 1 sessão", "50 minutos estudados · 2 sessões".
+enum FocusFormat {
+    static func summary(minutes: Int, sessions: Int) -> String {
+        let minuteText = minutes == 1 ? "1 minuto estudado" : "\(minutes) minutos estudados"
+        let sessionText = sessions == 1 ? "1 sessão" : "\(sessions) sessões"
+        return "\(minuteText) · \(sessionText)"
+    }
 }
 
 /// Aviso local ao fim de uma sessão de Foco. A permissão é pedida só quando o usuário

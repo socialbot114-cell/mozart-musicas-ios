@@ -23,6 +23,28 @@ enum AppTheme {
         static let xl: CGFloat = 26
     }
 
+    enum Spacing {
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+    }
+
+    /// Sombra suave de cards claros. Desligada no modo escuro, onde o contraste já separa os blocos.
+    struct CardShadow: ViewModifier {
+        @Environment(\.colorScheme) private var colorScheme
+
+        func body(content: Content) -> some View {
+            content.shadow(
+                color: colorScheme == .dark ? Color.clear : Color.black.opacity(0.08),
+                radius: 12,
+                x: 0,
+                y: 4
+            )
+        }
+    }
+
     /// Fonte serifada que escala com Dynamic Type. A faixa de tamanho escolhe o text style base.
     static func display(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
         let style: Font.TextStyle
@@ -37,6 +59,24 @@ enum AppTheme {
             style = .callout
         }
         return Font.system(style, design: .serif).weight(weight)
+    }
+}
+
+extension View {
+    /// Aplica a sombra suave de card (ver AppTheme.CardShadow). Use depois de clipShape/background.
+    func appCardShadow() -> some View {
+        modifier(AppTheme.CardShadow())
+    }
+}
+
+/// Estilo de botão para cards: reduz levemente a escala ao pressionar. Sem escala com "Reduzir movimento".
+struct PressableCardStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.97 : 1)
+            .animation(reduceMotion ? nil : Animation.snappy, value: configuration.isPressed)
     }
 }
 
@@ -208,8 +248,9 @@ struct TrackRow: View {
             .accessibilityLabel(isCurrent && isPlaying ? "Pausar \(track.work)" : "Tocar \(track.work)")
             .accessibilityIdentifier("row.play.\(track.id)")
         }
-        .padding(12)
+        .padding(AppTheme.Spacing.m)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AppTheme.Radius.large, style: .continuous))
+        .appCardShadow()
     }
 }
 
@@ -285,7 +326,7 @@ struct NowPlayingTrackCard: View {
         } label: {
             TrackCard(track: track, isCurrent: isCurrent, isPlaying: isCurrent && playback.isPlaying)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .accessibilityLabel(track.accessibilitySummary(isCurrent: isCurrent, isPlaying: isCurrent && playback.isPlaying))
         .accessibilityIdentifier("track.\(track.id)")
     }
@@ -314,6 +355,17 @@ enum TrackActivation {
 }
 
 extension Track {
+    /// Licença em português para a interface; valores desconhecidos são mostrados como estão.
+    var licenseDisplay: String? {
+        guard let license, !license.isEmpty else { return nil }
+        switch license.lowercased() {
+        case "public domain": return "Domínio público"
+        case "cc0": return "CC0 (domínio público)"
+        default: return license
+        }
+    }
+
+
     /// Rótulo único para VoiceOver: obra, compositor, categoria, duração e estado de reprodução.
     func accessibilitySummary(isCurrent: Bool, isPlaying: Bool) -> String {
         var parts = [work, composer, category.title]

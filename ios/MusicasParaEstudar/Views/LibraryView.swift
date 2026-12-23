@@ -36,7 +36,7 @@ struct LibraryView: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Se este app ajuda nos seus momentos de foco, você pode contribuir com o desenvolvimento. A contribuição é opcional, avulsa e não recorrente; o app continua gratuito e sem anúncios.")
+                    Text("O app é gratuito e completo, sem anúncios. Se ele ajuda nos seus momentos de foco, você pode apoiar o desenvolvimento. A contribuição é opcional, avulsa e não recorrente, e não libera nenhum conteúdo ou recurso extra.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
 
@@ -58,18 +58,34 @@ struct LibraryView: View {
                                 Text(displayPrice)
                                     .fontWeight(.semibold)
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(AppTheme.accent)
                         .disabled(donationStore.isPurchasing)
+                        .accessibilityLabel(
+                            donationStore.isPurchasing
+                                ? Text("Processando contribuição")
+                                : Text("Contribuir, \(displayPrice)")
+                        )
                         .accessibilityIdentifier("donation.purchase")
-                    } else if donationStore.isLoadingProduct {
-                        ProgressView("Carregando contribuição…")
+                    } else if donationStore.loadFailed {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("A contribuição está indisponível no momento.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Button {
+                                Task { await donationStore.retryLoad() }
+                            } label: {
+                                Label("Tentar novamente", systemImage: "arrow.clockwise")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppTheme.accent)
+                            .accessibilityIdentifier("donation.retry")
+                        }
                     } else {
-                        Text("A contribuição está indisponível no momento.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        ProgressView("Carregando contribuição…")
                     }
 
                     Button {
@@ -141,7 +157,7 @@ struct CreditsView: View {
                         Text(track.composer)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(track.license ?? "Licença verificada")
+                        Text(track.licenseDisplay ?? "Licença verificada")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -200,6 +216,14 @@ private struct FavoriteTrackRow: View {
 }
 
 struct AboutView: View {
+    /// Versão e build lidos do Info.plist do próprio app.
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = (info?["CFBundleShortVersionString"] as? String) ?? "?"
+        let build = (info?["CFBundleVersion"] as? String) ?? "?"
+        return "Versão \(version) (build \(build))"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -207,9 +231,14 @@ struct AboutView: View {
                     .font(AppTheme.display(22, weight: .bold))
                 Text("Uma curadoria offline de música clássica para foco, leitura e descanso. Sem anúncios, sem conta e sem coleta de dados.")
                     .foregroundStyle(.secondary)
+                Text("Funciona sem internet: todas as obras estão no aparelho.")
+                    .foregroundStyle(.secondary)
                 Label("100% offline", systemImage: "wifi.slash")
                 Label("Sem coleta de dados", systemImage: "hand.raised")
                 Label("Sem anúncios", systemImage: "nosign")
+                    .foregroundStyle(.secondary)
+                Text(versionText)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
             .padding()

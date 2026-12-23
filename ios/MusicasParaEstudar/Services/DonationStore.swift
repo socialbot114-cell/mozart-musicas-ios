@@ -5,10 +5,20 @@ import StoreKit
 @MainActor
 final class DonationStore: ObservableObject {
     static let productID = "musicapara.estudar.donation.r10"
+    private static let maxLoadAttempts = 3
+
+    /// Estado do carregamento do produto na App Store.
+    enum ProductState: Equatable {
+        case idle
+        case loading
+        case available
+        case unavailable
+        case networkError
+    }
 
     @Published private(set) var product: StoreKit.Product?
     @Published private(set) var displayPrice: String?
-    @Published private(set) var isLoadingProduct = false
+    @Published private(set) var productState: ProductState = .idle
     @Published private(set) var isPurchasing = false
     @Published private(set) var isRestoringPurchase = false
     @Published private(set) var hasContributed = false
@@ -16,9 +26,21 @@ final class DonationStore: ObservableObject {
 
     private var updatesTask: Task<Void, Never>?
 
+    /// Verdadeiro enquanto o produto está sendo carregado.
+    var isLoadingProduct: Bool {
+        productState == .loading
+    }
+
+    /// Verdadeiro quando o produto não pôde ser carregado (indisponível ou sem rede).
+    var loadFailed: Bool {
+        productState == .unavailable || productState == .networkError
+    }
+
     init() {
+        // Ouve transações durante toda a vida do store: compras em "Pedir para Comprar"
+        // aprovadas depois, compras pendentes concluídas e reembolsos.
         updatesTask = Task { [weak self] in
-            for await result in Transaction.updates {
+            for await result in StoreKit.Transaction.updates {
                 guard !Task.isCancelled, let self else { return }
                 await self.handleTransactionUpdate(result)
             }
@@ -30,23 +52,46 @@ final class DonationStore: ObservableObject {
     }
 
     func loadProduct() async {
-        guard product == nil, !isLoadingProduct else { return }
+        guard product == nil, productState != .loading else { return }
 
-        isLoadingProduct = true
+        productState = .loading
         feedback = nil
-        defer { isLoadingProduct = false }
 
-        do {
-            let products = try await StoreKit.Product.products(for: [Self.productID])
-            product = products.first
-            displayPrice = product?.displayPrice
-            await refreshContributionStatus()
-            if product == nil {
-                feedback = "A contribuição não está disponível no momento."
+        var failure: ProductState = .unavailable
+        for attempt in 1...Self.maxLoadAttempts {
+            do {
+                let products = try await StoreKit.Product.products(for: [Self.productID])
+                if let loaded = products.first {
+                    product = loaded
+                    displayPrice = loaded.displayPrice
+                    productState = .available
+                    await refreshContributionStatus()
+                    return
+                }
+                failure = .unavailable
+            } catch is CancellationError {
+                productState = .idle
+                return
+            } catch {
+                failure = Self.isNetworkError(error) ? .networkError : .unavailable
             }
-        } catch {
-            feedback = "Não foi possível carregar a contribuição. Tente novamente mais tarde."
+
+            if attempt < Self.maxLoadAttempts {
+                // Pausa curta e crescente antes da próxima tentativa: 0,5 s e depois 1 s.
+                try? await Task.sleep(nanoseconds: UInt64(attempt) * 500_000_000)
+            }
         }
+
+        productState = failure
+        if failure == .networkError {
+            feedback = "Sem conexão com a App Store. Verifique a internet e toque em Tentar novamente."
+        }
+    }
+
+    /// Nova tentativa de carregar o produto (botão "Tentar novamente").
+    func retryLoad() async {
+        guard product == nil else { return }
+        await loadProduct()
     }
 
     func purchase() async {
@@ -54,6 +99,7 @@ final class DonationStore: ObservableObject {
             feedback = "Esta contribuição já foi registrada para sua conta."
             return
         }
+        guard !isPurchasing else { return }
 
         guard let product else {
             feedback = "A contribuição não está disponível no momento."
@@ -64,22 +110,28 @@ final class DonationStore: ObservableObject {
         defer { isPurchasing = false }
 
         do {
-            switch try await product.purchase() {
-            case .success(let result):
-                let transaction = try Self.verifiedTransaction(from: result)
-                guard transaction.productID == Self.productID else { return }
-                await transaction.finish()
-                hasContributed = true
-                feedback = "Obrigado por apoiar o desenvolvimento do app!"
+            let result = try await product.purchase()
+            switch result {
+            case .success(let verification):
+                switch verification {
+                case .verified(let transaction):
+                    await transaction.finish()
+                    hasContributed = true
+                    feedback = "Obrigado por apoiar o desenvolvimento do app!"
+                case .unverified:
+                    feedback = "A App Store não conseguiu verificar a compra. Tente restaurar a compra mais tarde."
+                }
             case .pending:
-                feedback = "A compra está aguardando confirmação da App Store."
+                feedback = "A compra está aguardando aprovação. Ela será concluída automaticamente quando for aprovada."
             case .userCancelled:
-                feedback = nil
+                feedback = "Compra cancelada. Nenhuma cobrança foi feita."
             @unknown default:
                 feedback = "Não foi possível concluir a compra. Tente novamente."
             }
         } catch {
-            feedback = "Não foi possível concluir a compra. Tente novamente."
+            feedback = Self.isNetworkError(error)
+                ? "Sem conexão com a App Store. Verifique a internet e tente novamente."
+                : "Não foi possível concluir a compra. Tente novamente."
         }
     }
 
@@ -95,19 +147,29 @@ final class DonationStore: ObservableObject {
                 ? "Sua contribuição foi restaurada. Obrigado!"
                 : "Nenhuma contribuição anterior foi encontrada."
         } catch {
-            feedback = "Não foi possível restaurar a contribuição. Tente novamente."
+            feedback = Self.isNetworkError(error)
+                ? "Sem conexão com a App Store. Verifique a internet e tente novamente."
+                : "Não foi possível restaurar a contribuição. Tente novamente."
         }
     }
 
-    private func handleTransactionUpdate(_ result: VerificationResult<Transaction>) async {
-        do {
-            let transaction = try Self.verifiedTransaction(from: result)
-            guard transaction.productID == Self.productID else { return }
-            await transaction.finish()
-            hasContributed = true
+    private func handleTransactionUpdate(_ result: VerificationResult<StoreKit.Transaction>) async {
+        // Transações não verificadas não são concluídas nem liberadas.
+        guard case .verified(let transaction) = result else { return }
+
+        await transaction.finish()
+        guard transaction.productID == Self.productID else { return }
+
+        if transaction.revocationDate != nil {
+            // Reembolso ou revogação: recalcula a partir das permissões atuais.
+            await refreshContributionStatus()
+            return
+        }
+
+        let wasContributed = hasContributed
+        hasContributed = true
+        if !wasContributed {
             feedback = "Obrigado por apoiar o desenvolvimento do app!"
-        } catch {
-            feedback = "A App Store não conseguiu verificar a compra."
         }
     }
 
@@ -123,18 +185,10 @@ final class DonationStore: ObservableObject {
         hasContributed = foundContribution
     }
 
-    private static func verifiedTransaction(
-        from result: VerificationResult<Transaction>
-    ) throws -> Transaction {
-        switch result {
-        case .verified(let transaction):
-            transaction
-        case .unverified:
-            throw VerificationError.failed
+    private static func isNetworkError(_ error: Error) -> Bool {
+        if let storeError = error as? StoreKitError, case .networkError = storeError {
+            return true
         }
-    }
-
-    private enum VerificationError: Error {
-        case failed
+        return error is URLError
     }
 }
