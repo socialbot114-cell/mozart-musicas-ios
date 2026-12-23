@@ -59,7 +59,11 @@ struct ExploreView: View {
                     artworkDiscoverySection
                 }
                 if filtered.isEmpty {
-                    ContentUnavailableView("Nada encontrado", systemImage: "magnifyingglass", description: Text(emptyDescription)) {
+                    ContentUnavailableView {
+                        Label("Nada encontrado", systemImage: "magnifyingglass")
+                    } description: {
+                        Text(emptyDescription)
+                    } actions: {
                         Button("Limpar filtros") {
                             clearFilters()
                         }
