@@ -20,20 +20,6 @@
       "verificationDate": "2026-09-17"
     },
     {
-      "id": "piano_dormir__frederic_chopin_noturno_op_9",
-      "composer": "Frédéric Chopin",
-      "work": "Noturno Op. 9",
-      "durationSeconds": 424,
-      "recording": "File:Chopin - Nocturne No. 11 in G minor, Op. 37 No. 1 (Luis Sarro).flac",
-      "rightsStatus": "approved",
-      "audioPath": "Audio/piano_dormir/frederic_chopin_noturno_op_9.mp3",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._11_in_G_minor,_Op._37_No._1_(Luis_Sarro).flac",
-      "sha256": "5b0d2fdb4de746bc9860b35d41b0cff2e503bb29f548990edd16a384e7b8b84c",
-      "license": "Public domain",
-      "territory": "Worldwide",
-      "verificationDate": "2026-09-17"
-    },
-    {
       "id": "barroco__j_s_bach_goldberg_variations",
       "composer": "Johann Sebastian Bach",
       "work": "Goldberg Variations",
@@ -356,20 +342,6 @@
       "verificationDate": "2026-09-17"
     },
     {
-      "id": "piano_dormir__felix_mendelssohn_sobre_asas_da_cancao",
-      "composer": "Felix Mendelssohn",
-      "work": "Sobre Asas da Canção",
-      "durationSeconds": 128,
-      "recording": "File:Hungarian Dance No. 1 - Strolling Strings - United States Air Force Band.mp3",
-      "rightsStatus": "approved",
-      "audioPath": "Audio/piano_dormir/felix_mendelssohn_sobre_asas_da_cancao.mp3",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hungarian_Dance_No._1_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3",
-      "sha256": "533ab908f84576bd33984540f247bf3a8ee7542a8c7231b52cce272a28e25f9f",
-      "license": "Public domain",
-      "territory": "Worldwide",
-      "verificationDate": "2026-09-17"
-    },
-    {
       "id": "piano_dormir__franz_liszt_consolacao_n_3",
       "composer": "Franz Liszt",
       "work": "Consolação nº 3",
@@ -407,20 +379,6 @@
       "audioPath": "Audio/classica_leitura/wolfgang_a_mozart_sonata_para_piano.mp3",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mozart_-_Piano_Sonata_No._14.ogg",
       "sha256": "dd9615cb76a33425f89cee08c52d5b7e04a356d585efdb9169778bb283b9e94c",
-      "license": "Public domain",
-      "territory": "Worldwide",
-      "verificationDate": "2026-09-17"
-    },
-    {
-      "id": "classica_leitura__wolfgang_a_mozart_concerto_para_clarinete_adagio",
-      "composer": "Wolfgang Amadeus Mozart",
-      "work": "Concerto para Clarinete (adágio)",
-      "durationSeconds": 415,
-      "recording": "File:Carl Maria von Weber - clarinet concerto no. 2 in e flat major, j. 118 - iii. alla polacca.ogg",
-      "rightsStatus": "approved",
-      "audioPath": "Audio/classica_leitura/wolfgang_a_mozart_concerto_para_clarinete_adagio.mp3",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Carl_Maria_von_Weber_-_clarinet_concerto_no._2_in_e_flat_major,_j._118_-_iii._alla_polacca.ogg",
-      "sha256": "385b90dd3e5d78c7f62cfbfd24a43ccf1ab417c0e640f716a2300bf85859aa3b",
       "license": "Public domain",
       "territory": "Worldwide",
       "verificationDate": "2026-09-17"
@@ -631,34 +589,6 @@
       "audioPath": "Audio/foco_profundo/claude_debussy_clair_de_lune.mp3",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sonate_Clair_de_lune.ogg",
       "sha256": "604420ebfecf5200d6d2f7f2118ee3b8b338c2d60f9445eec17112e9226c0b27",
-      "license": "Public domain",
-      "territory": "Worldwide",
-      "verificationDate": "2026-09-17"
-    },
-    {
-      "id": "foco_profundo__frederic_chopin_noturno_op_9_n_2",
-      "composer": "Frédéric Chopin",
-      "work": "Noturno Op. 9 nº 2",
-      "durationSeconds": 496,
-      "recording": "File:Chopin - Nocturne No. 14 in F-sharp minor, Op. 48 No. 2 (Luke Faulkner).flac",
-      "rightsStatus": "approved",
-      "audioPath": "Audio/foco_profundo/frederic_chopin_noturno_op_9_n_2.mp3",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._14_in_F-sharp_minor,_Op._48_No._2_(Luke_Faulkner).flac",
-      "sha256": "83eaee1c48b6f8e6dcbd1a4e0e8cb961cc97d4cb6ba353eb2fdbbfeaf0368beb",
-      "license": "Public domain",
-      "territory": "Worldwide",
-      "verificationDate": "2026-09-17"
-    },
-    {
-      "id": "foco_profundo__wolfgang_a_mozart_concerto_n_21_andante",
-      "composer": "Wolfgang Amadeus Mozart",
-      "work": "Concerto nº 21 (andante)",
-      "durationSeconds": 510,
-      "recording": "File:Mozart; Concerto No. 12 in A- II. Andante.ogg",
-      "rightsStatus": "approved",
-      "audioPath": "Audio/foco_profundo/wolfgang_a_mozart_concerto_n_21_andante.mp3",
-      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mozart;_Concerto_No._12_in_A-_II._Andante.ogg",
-      "sha256": "3a28392f111bdc9bc5dcfb4aa919e83019bc01e30e9c67611ed3b1c3aeef1036",
       "license": "Public domain",
       "territory": "Worldwide",
       "verificationDate": "2026-09-17"

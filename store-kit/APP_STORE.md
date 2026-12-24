@@ -18,7 +18,7 @@ Use este arquivo para preencher o App Store Connect. Os screenshots prontos est�
 
 ## Texto promocional
 
-50 gravações clássicas licenciadas, offline e organizadas para ajudar você a focar, ler e descansar.
+45 gravações clássicas licenciadas, offline e organizadas para ajudar você a focar, ler e descansar.
 
 ## Descrição
 
@@ -28,7 +28,7 @@ Cada gravação publicada tem fonte, licença e território verificados. A exper
 
 Recursos:
 
-- 50 gravações de domínio público com origem verificada.
+- 45 gravações de domínio público com origem verificada.
 - Seis categorias: Foco profundo, Piano para dormir, Piano para estudar, Clássica para leitura, Barroco e Música brasileira.
 - Player imersivo com progresso e controles de reprodução.
 - Mini-player persistente para retomar a qualquer momento.
