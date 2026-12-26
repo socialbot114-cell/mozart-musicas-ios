@@ -1,0 +1,25 @@
+Músicas para Estudar is a free, offline classical music player for focus and study. No account, sign-in or sign-up. All 45 recordings are bundled in the app; playback needs no internet.
+
+QUICK TEST (about 3 minutes)
+1. Início (Home): tap the featured card or any track. The player opens and playback starts.
+2. Player: play/pause, previous/next, seek, shuffle, repeat, favorite. The "⋯" button opens the queue ("Fila") and "Informações e créditos" (work, composer, license, source).
+3. Explorar (Explore): search and filter by category, composer or instrument.
+4. Foco (Focus): choose 25, 50 or 90 minutes and tap "Começar" (Start). "Pausar" pauses, "Reiniciar" resets.
+5. Biblioteca (Library) → "Créditos e direitos": every track with its license.
+
+IN-APP PURCHASE (optional tip)
+- Location: Biblioteca (Library) tab → section "Apoie o app" (Support the app) → button "Contribuir R$ 10,00".
+- Product: musicapara.estudar.donation.r10 (non-consumable). "Restaurar compra" restores it.
+- It is a voluntary one-time tip to the developer. It unlocks no content or features; the app is complete and identical with or without it.
+
+PERMISSIONS
+No permission is requested at launch. The only prompt is optional notification permission, shown only after tapping "Começar" in Foco, for the end-of-session alert. Declining does not affect the timer.
+
+BACKGROUND AUDIO
+Playback continues with the screen locked and is controllable from the Lock Screen and Control Center.
+
+PRIVACY
+No data collection, ads, analytics, tracking or third-party SDKs. Privacy policy: https://socialbot114-cell.github.io/mozart-musicas-ios/privacidade.html
+
+CONTENT
+Recordings of public-domain compositions; license and source for each track are in Biblioteca → Créditos e direitos.

@@ -1,0 +1,8 @@
+• Reprodução contínua: ao terminar uma faixa, a próxima da lista começa sozinha.
+• O app lembra a última faixa e a posição onde você parou.
+• Player redesenhado, com barra de progresso precisa, gestos e layout para iPad.
+• Mini player com botão de próxima faixa e progresso.
+• Foco: aviso opcional ao fim da sessão e botão Reiniciar.
+• Créditos e licenças de cada gravação na Biblioteca.
+• Contribuição opcional para apoiar o app, processada pela App Store.
+• Correções e melhorias de acessibilidade.

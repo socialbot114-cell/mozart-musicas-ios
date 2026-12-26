@@ -21,7 +21,6 @@ Este arquivo tem duas partes para revisão: a versão em inglês (para o revisor
 - Where: the Biblioteca (Library) tab, section "Apoie o app" (Support the app). The "Restaurar compra" (Restore purchase) button restores it.
 - Product: `musicapara.estudar.donation.r10`, non-consumable, R$ 10,00. The App Store shows the localized price.
 - It is a one-time, optional contribution. It does not unlock content or features; the app works the same with or without it.
-- If StoreKit returns no product in your environment, the section shows that the contribution is unavailable. The rest of the app is not affected.
 
 **Permissions.** The app requests no permissions at launch. The only system prompt is an optional notification permission for the end-of-session alert. It is requested only when you tap "Começar" in Foco. If you decline, the timer works normally.
 

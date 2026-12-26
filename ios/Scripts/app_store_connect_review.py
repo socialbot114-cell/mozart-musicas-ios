@@ -210,9 +210,67 @@ def diagnose(version: str) -> None:
             print("  item", json.dumps(item["attributes"], ensure_ascii=False), list((item.get("relationships") or {}).keys()))
 
 
+SITE = "https://socialbot114-cell.github.io/mozart-musicas-ios/"
+PRIVACY_URL = SITE + "privacidade.html"
+IAP_PRODUCT = "musicapara.estudar.donation.r10"
+
+
+def read_text(name: str) -> str:
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "store-kit", "asc")
+    with open(os.path.join(base, name), encoding="utf-8") as handle:
+        return handle.read().strip()
+
+
+def patch(kind: str, path: str, obj_id: str, attributes: dict, label: str) -> None:
+    call("PATCH", path, body={"data": {"type": kind, "id": obj_id, "attributes": attributes}})
+    print(f"Atualizado: {label} -> {', '.join(attributes)}")
+
+
+def update_metadata(version: str) -> None:
+    """Atualiza metadados editáveis da versão em preparação/rejeitada. Não envia nada para revisão."""
+    version_data = find_version(version)
+    vid = version_data["id"]
+    state = version_data["attributes"].get("appStoreState")
+    if state in ACTIVE_STATES:
+        raise SystemExit(f"Versão {version} está em {state}; metadados não são editáveis agora.")
+
+    for info in call("GET", f"/v1/apps/{APP_ID}/appInfos").get("data", []):
+        if info["attributes"].get("appStoreState") == "READY_FOR_SALE":
+            continue
+        for loc in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations").get("data", []):
+            patch("appInfoLocalizations", f"/v1/appInfoLocalizations/{loc['id']}", loc["id"],
+                  {"privacyPolicyUrl": PRIVACY_URL}, f"appInfo {loc['attributes'].get('locale')}")
+
+    for loc in call("GET", f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations").get("data", []):
+        attrs = {"supportUrl": SITE, "marketingUrl": SITE, "whatsNew": read_text("whats_new_pt.txt")}
+        if loc["attributes"].get("locale", "").startswith("pt"):
+            attrs["description"] = read_text("description_pt.txt")
+        patch("appStoreVersionLocalizations", f"/v1/appStoreVersionLocalizations/{loc['id']}", loc["id"], attrs,
+              f"versão {loc['attributes'].get('locale')}")
+
+    detail = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail").get("data")
+    notes = read_text("review_notes_en.txt")
+    if len(notes) > 4000:
+        raise SystemExit(f"Notas de revisão com {len(notes)} caracteres (máximo 4000).")
+    patch("appStoreReviewDetails", f"/v1/appStoreReviewDetails/{detail['id']}", detail["id"],
+          {"notes": notes, "demoAccountRequired": False}, "notas de revisão")
+
+    for iap in call("GET", f"/v1/apps/{APP_ID}/inAppPurchasesV2", {"limit": "20"}).get("data", []):
+        if iap["attributes"].get("productId") != IAP_PRODUCT:
+            continue
+        patch("inAppPurchases", f"/v2/inAppPurchases/{iap['id']}", iap["id"], {"reviewNote": (
+            "Optional one-time tip to support the developer. Unlocks no content or features. "
+            "Location: Biblioteca (Library) tab > \"Apoie o app\" > \"Contribuir\". "
+            "\"Restaurar compra\" restores it.")}, "IAP reviewNote")
+        for loc in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations").get("data", []):
+            patch("inAppPurchaseLocalizations", f"/v1/inAppPurchaseLocalizations/{loc['id']}", loc["id"],
+                  {"name": "Apoio ao app", "description": "Contribuição única e opcional ao desenvolvedor."},
+                  f"IAP localização {loc['attributes'].get('locale')}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=["inspect", "diagnose", "submit"])
+    parser.add_argument("operation", choices=["inspect", "diagnose", "metadata", "submit"])
     parser.add_argument("--version", required=True)
     parser.add_argument("--build", required=True)
     parser.add_argument("--confirm", default="")
@@ -223,6 +281,9 @@ def main() -> None:
         return
     if args.operation == "diagnose":
         diagnose(args.version)
+        return
+    if args.operation == "metadata":
+        update_metadata(args.version)
         return
     expected = f"SUBMIT {args.version} ({args.build})"
     if args.confirm != expected:
