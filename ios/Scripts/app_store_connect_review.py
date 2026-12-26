@@ -263,9 +263,13 @@ def update_metadata(version: str) -> None:
             "Location: Biblioteca (Library) tab > \"Apoie o app\" > \"Contribuir\". "
             "\"Restaurar compra\" restores it.")}, "IAP reviewNote")
         for loc in call("GET", f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations").get("data", []):
-            patch("inAppPurchaseLocalizations", f"/v1/inAppPurchaseLocalizations/{loc['id']}", loc["id"],
-                  {"name": "Apoio ao app", "description": "Contribuição única e opcional ao desenvolvedor."},
-                  f"IAP localização {loc['attributes'].get('locale')}")
+            try:
+                patch("inAppPurchaseLocalizations", f"/v1/inAppPurchaseLocalizations/{loc['id']}", loc["id"],
+                      {"name": "Apoio ao app", "description": "Contribuição única e opcional ao desenvolvedor."},
+                      f"IAP localização {loc['attributes'].get('locale')}")
+            except SystemExit as error:
+                # Nome/descrição do IAP ficam travados em alguns estados; editar pelo site se necessário.
+                print(f"IAP localização não editável agora: {str(error)[:200]}")
 
 
 def main() -> None:
