@@ -7,7 +7,7 @@ on:
         description: inspect (somente leitura) ou submit (envia para revisão)
         required: true
         type: choice
-        options: [inspect, submit]
+        options: [inspect, diagnose, submit]
         default: inspect
       app_version:
         description: Versão (MARKETING_VERSION)

@@ -162,9 +162,57 @@ def add_item(submission_id: str, version_id: str) -> None:
     print(f"Versão adicionada à submissão {submission_id}.")
 
 
+def safe(path: str, params: dict | None = None):
+    try:
+        return call("GET", path, params)
+    except SystemExit as error:
+        print(f"  (falhou: {str(error)[:300]})")
+        return {}
+
+
+def diagnose(version: str) -> None:
+    """Somente leitura: metadados que a revisão confere (notas, contato, URLs, IAP)."""
+    version_data = find_version(version)
+    vid = version_data["id"]
+    a = version_data["attributes"]
+    print(f"Versão {version}: state={a.get('appStoreState')} copyright={a.get('copyright')!r} releaseType={a.get('releaseType')}")
+    detail = safe(f"/v1/appStoreVersions/{vid}/appStoreReviewDetail").get("data") or {}
+    d = detail.get("attributes", {})
+    print("ReviewDetail:", json.dumps({k: d.get(k) for k in ("contactFirstName", "contactLastName", "demoAccountRequired")}, ensure_ascii=False),
+          "contactEmail?", bool(d.get("contactEmail")), "contactPhone?", bool(d.get("contactPhone")))
+    print("Notas de revisão atuais:\n" + (d.get("notes") or "(vazio)") + "\n---")
+    for loc in safe(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations").get("data", []):
+        la = loc["attributes"]
+        print(f"Localização {la.get('locale')}: supportUrl={la.get('supportUrl')!r} marketingUrl={la.get('marketingUrl')!r} keywords={la.get('keywords')!r}")
+        print("  whatsNew:", (la.get("whatsNew") or "")[:400].replace("\n", " | "))
+        print("  description:", (la.get("description") or "")[:600].replace("\n", " | "))
+    for info in safe(f"/v1/apps/{APP_ID}/appInfos").get("data", []):
+        ia = info["attributes"]
+        print(f"AppInfo {info['id']}: state={ia.get('appStoreState') or ia.get('state')} ageRating={ia.get('appStoreAgeRating')}")
+        for loc in safe(f"/v1/appInfos/{info['id']}/appInfoLocalizations").get("data", []):
+            la = loc["attributes"]
+            print(f"  {la.get('locale')}: name={la.get('name')!r} subtitle={la.get('subtitle')!r} privacyPolicyUrl={la.get('privacyPolicyUrl')!r}")
+    for iap in safe(f"/v1/apps/{APP_ID}/inAppPurchasesV2", {"limit": "20"}).get("data", []):
+        ia = iap["attributes"]
+        print(f"IAP {ia.get('productId')}: name={ia.get('name')!r} state={ia.get('state')} reviewNote={ia.get('reviewNote')!r} familySharable={ia.get('familySharable')}")
+        for loc in safe(f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseLocalizations").get("data", []):
+            la = loc["attributes"]
+            print(f"  loc {la.get('locale')}: name={la.get('name')!r} description={la.get('description')!r} state={la.get('state')}")
+        shot = safe(f"/v2/inAppPurchases/{iap['id']}/appStoreReviewScreenshot").get("data") or {}
+        print("  review screenshot:", (shot.get("attributes") or {}).get("assetDeliveryState"))
+        avail = safe(f"/v2/inAppPurchases/{iap['id']}/iapPriceSchedule")
+        print("  price schedule:", bool(avail.get("data")))
+        av = safe(f"/v2/inAppPurchases/{iap['id']}/inAppPurchaseAvailability").get("data") or {}
+        print("  availability:", (av.get("attributes") or {}))
+    for sub in submissions()[:2]:
+        print("Submissão", sub["id"], json.dumps(sub["attributes"], ensure_ascii=False))
+        for item in submission_items(sub["id"]):
+            print("  item", json.dumps(item["attributes"], ensure_ascii=False), list((item.get("relationships") or {}).keys()))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=["inspect", "submit"])
+    parser.add_argument("operation", choices=["inspect", "diagnose", "submit"])
     parser.add_argument("--version", required=True)
     parser.add_argument("--build", required=True)
     parser.add_argument("--confirm", default="")
@@ -172,6 +220,9 @@ def main() -> None:
 
     if args.operation == "inspect":
         print_inspection(args.version, args.build)
+        return
+    if args.operation == "diagnose":
+        diagnose(args.version)
         return
     expected = f"SUBMIT {args.version} ({args.build})"
     if args.confirm != expected:
